@@ -6,21 +6,30 @@ import { TripWorkspace } from './_components/trip-workspace';
 export const dynamic = 'force-dynamic';
 
 export default async function TripDetailPage({
-  params
+  params,
+  searchParams
 }: {
   params: Promise<{ tripId: string }>;
+  searchParams: Promise<{ nuevo?: string }>;
 }) {
+  const [{ tripId }, sp] = await Promise.all([params, searchParams]);
   const ensured = await ensureDbUser();
   if (!ensured) {
-    const { tripId } = await params;
-    redirect(`/auth/login?next=${encodeURIComponent(`/app/viajes/${tripId}`)}`);
+    const suffix = sp.nuevo === '1' ? '?nuevo=1' : '';
+    redirect(
+      `/auth/login?next=${encodeURIComponent(`/app/viajes/${tripId}${suffix}`)}`
+    );
   }
 
-  const { tripId } = await params;
   const trip = await getTripDetailForUser(tripId, ensured.user.id);
   if (!trip) {
     notFound();
   }
 
-  return <TripWorkspace initialTrip={trip} />;
+  return (
+    <TripWorkspace
+      initialTrip={trip}
+      autoOpenNewExpense={sp.nuevo === '1' && trip.status === 'ACTIVE'}
+    />
+  );
 }

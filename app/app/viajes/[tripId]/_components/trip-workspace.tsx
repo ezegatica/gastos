@@ -27,16 +27,18 @@ import { SettlementsTab } from './settlements-tab';
 import { SummaryTab } from './summary-tab';
 
 export function TripWorkspace({
-  initialTrip
+  initialTrip,
+  autoOpenNewExpense = false
 }: {
   initialTrip: TripDetailDTO;
+  autoOpenNewExpense?: boolean;
 }) {
   const [trip, setTrip] = useState<TripDetailDTO>(initialTrip);
   const [isOffline, setIsOffline] = useState(false);
   const [pendingExpenses, setPendingExpenses] = useState<OfflineExpensePayload[]>([]);
   const [activeTab, setActiveTab] = useState('gastos');
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(autoOpenNewExpense);
   const [editingExpense, setEditingExpense] = useState<SerializedExpense | null>(null);
 
   // Sync latest server data into state + offline snapshot
@@ -88,6 +90,13 @@ export function TripWorkspace({
   const openEditExpense = (expense: SerializedExpense) => {
     setEditingExpense(expense);
     setDrawerOpen(true);
+  };
+
+  const handleDrawerOpenChange = (open: boolean) => {
+    setDrawerOpen(open);
+    if (!open && typeof window !== 'undefined' && window.location.search.includes('nuevo=')) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
   };
 
   return (
@@ -196,7 +205,7 @@ export function TripWorkspace({
 
       <ExpenseDrawer
         open={drawerOpen}
-        onOpenChange={setDrawerOpen}
+        onOpenChange={handleDrawerOpenChange}
         trip={trip}
         editingExpense={editingExpense}
         onQueuedOffline={refreshPending}
