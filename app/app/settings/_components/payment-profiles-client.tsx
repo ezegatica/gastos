@@ -213,7 +213,7 @@ export function PaymentProfilesClient({
                     disabled={isPending}
                   >
                     <Star className="h-3.5 w-3.5" />
-                    Usar por defecto
+                    Aplicar en todos los viajes
                   </Button>
                 </div>
               )}
@@ -293,7 +293,7 @@ export function PaymentProfilesClient({
                 onChange={(e) => setIsDefault(e.target.checked)}
                 className="rounded border-input text-primary focus:ring-ring"
               />
-              Usar como predeterminado
+              Predeterminado en todos mis viajes
             </label>
 
             <DialogFooter>

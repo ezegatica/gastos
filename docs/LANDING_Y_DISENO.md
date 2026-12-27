@@ -22,7 +22,7 @@ Tokens definidos en `app/globals.css` y `tailwind.config.ts`:
 
 - **shadcn/ui**: configurado en `components.json` con primitivos en `components/ui/`.
 - **Fechas (`components/ui/date-picker.tsx`)**: reemplaza `<input type="date">` y `<input type="datetime-local">` nativos para respetar la i18n del usuario (`DD/MM/AAAA` y semana lunes-domingo en Argentina aunque Chrome esté configurado en `en-US`).
-- **Home `/app`**: cuando hay viajes en curso, el CTA principal en el tope es **`+ Cargar gasto`** (enlace directo con `?nuevo=1` si hay 1 viaje activo, o `Popover` si hay varios). Al crear un viaje se muestra toast de éxito y se abre automáticamente el modal de invitación (`?invitar=1`).
+- **Home `/app`**: cuando hay viajes en curso, el CTA principal en el tope es **`+ Cargar gasto`** (enlace directo con `?nuevo=1` si hay 1 viaje activo, o `Popover` si hay varios). Al crear un viaje se muestra toast de éxito y se abre automáticamente el modal de invitación (`?invitar=1`). Si el usuario aún no tiene un perfil de cobro, `/app` y los viajes activos muestran un aviso con acceso directo para crearlo.
 
 ## Regla de `/unslop-ui --surface`
 

@@ -3,6 +3,7 @@
 import { ArrowLeft, Plus, UserPlus, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { CreatePaymentProfileDialog } from '@/components/create-payment-profile-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -43,6 +44,8 @@ export function TripWorkspace({
 
   const [drawerOpen, setDrawerOpen] = useState(autoOpenNewExpense);
   const [inviteOpen, setInviteOpen] = useState(autoOpenInvite);
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [profileCreated, setProfileCreated] = useState(false);
   const [editingExpense, setEditingExpense] = useState<SerializedExpense | null>(null);
 
   // Sync latest server data into state + offline snapshot
@@ -169,6 +172,23 @@ export function TripWorkspace({
         )}
       </div>
 
+      {/* Payment profile prompt */}
+      {trip.status === 'ACTIVE' &&
+        trip.myPaymentProfiles.length === 0 &&
+        !profileCreated && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-accent/40 px-4 py-2.5 text-xs">
+            <span>No cargaste tus datos de cobro para este viaje.</span>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setPaymentDialogOpen(true)}
+            >
+              Cargar datos
+            </Button>
+          </div>
+        )}
+
       {/* Member nets horizontal strip */}
       <MemberNetsStrip
         nets={trip.openNets}
@@ -248,6 +268,12 @@ export function TripWorkspace({
           trip={trip}
         />
       )}
+
+      <CreatePaymentProfileDialog
+        open={paymentDialogOpen}
+        onOpenChange={setPaymentDialogOpen}
+        onCreated={() => setProfileCreated(true)}
+      />
     </div>
   );
 }

@@ -242,7 +242,12 @@ export async function getTripDetailForUser(
               select: {
                 avatarUrl: true,
                 avatarType: true,
-                avatarValue: true
+                avatarValue: true,
+                paymentProfiles: {
+                  where: { isDefault: true },
+                  take: 1,
+                  select: { title: true, emoji: true, details: true }
+                }
               }
             },
             paymentProfile: {
@@ -298,6 +303,15 @@ export async function getTripDetailForUser(
                     customPaymentDetails: true,
                     paymentProfile: {
                       select: { title: true, emoji: true, details: true }
+                    },
+                    user: {
+                      select: {
+                        paymentProfiles: {
+                          where: { isDefault: true },
+                          take: 1,
+                          select: { title: true, emoji: true, details: true }
+                        }
+                      }
                     }
                   }
                 },
@@ -322,6 +336,15 @@ export async function getTripDetailForUser(
                 customPaymentDetails: true,
                 paymentProfile: {
                   select: { title: true, emoji: true, details: true }
+                },
+                user: {
+                  select: {
+                    paymentProfiles: {
+                      where: { isDefault: true },
+                      take: 1,
+                      select: { title: true, emoji: true, details: true }
+                    }
+                  }
                 }
               }
             },
@@ -384,7 +407,8 @@ export async function getTripDetailForUser(
     const effective = resolveEffectivePaymentDetails({
       status: m.status,
       customPaymentDetails: m.customPaymentDetails,
-      paymentProfile: m.paymentProfile
+      paymentProfile: m.paymentProfile,
+      userDefaultPaymentProfile: m.user?.paymentProfiles?.[0] ?? null
     });
     memberPaymentMap.set(m.id, effective);
 
@@ -488,6 +512,9 @@ export async function getTripDetailForUser(
       status: SerializedMember['status'];
       customPaymentDetails: string | null;
       paymentProfile: { title: string; emoji: string; details: string } | null;
+      user?: {
+        paymentProfiles: Array<{ title: string; emoji: string; details: string }>;
+      } | null;
     };
     markedPaidBy: { displayName: string | null } | null;
     confirmedBy: { displayName: string | null } | null;
@@ -495,7 +522,8 @@ export async function getTripDetailForUser(
     const toPayment = resolveEffectivePaymentDetails({
       status: t.toMember.status,
       customPaymentDetails: t.toMember.customPaymentDetails,
-      paymentProfile: t.toMember.paymentProfile
+      paymentProfile: t.toMember.paymentProfile,
+      userDefaultPaymentProfile: t.toMember.user?.paymentProfiles?.[0] ?? null
     });
     return {
       id: t.id,

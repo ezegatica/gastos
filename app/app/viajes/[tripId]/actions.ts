@@ -1433,7 +1433,17 @@ export async function createSettlementAction(
           tx.tripMember.findMany({
             where: { tripId },
             include: {
-              user: { select: { email: true, displayName: true } },
+              user: {
+                select: {
+                  email: true,
+                  displayName: true,
+                  paymentProfiles: {
+                    where: { isDefault: true },
+                    take: 1,
+                    select: { title: true, emoji: true, details: true }
+                  }
+                }
+              },
               paymentProfile: { select: { title: true, emoji: true, details: true } }
             }
           }),
@@ -1586,7 +1596,9 @@ export async function createSettlementAction(
                 ? resolveEffectivePaymentDetails({
                     status: receiver.status,
                     customPaymentDetails: receiver.customPaymentDetails,
-                    paymentProfile: receiver.paymentProfile
+                    paymentProfile: receiver.paymentProfile,
+                    userDefaultPaymentProfile:
+                      receiver.user?.paymentProfiles?.[0] ?? null
                   })
                 : { details: null };
               return {

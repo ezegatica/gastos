@@ -46,7 +46,7 @@ Documento técnico de referencia para `ezegatica/gastos`.
 ## Autorización, privacidad y límites
 
 - **Todos los GETs, páginas de viaje, Server Actions y API routes** (`/api/trips/[tripId]/*`, exportaciones) exigen sesión válida y membresía `ACTIVE` en el viaje (`requireActiveMember`).
-- **Perfiles de cobro**: `resolveEffectivePaymentDetails` devuelve `null` mientras el miembro no esté en estado `ACTIVE`.
+- **Perfiles de cobro**: `resolveEffectivePaymentDetails` devuelve `null` mientras el miembro no esté en estado `ACTIVE`. Para miembros activos resuelve en orden: `customPaymentDetails` → perfil asignado al viaje → perfil `isDefault` del usuario. Al crear, editar o marcar un perfil como predeterminado, se aplica automáticamente a todos los viajes `ACTIVE` del usuario (sin tocar viajes `CLOSED`).
 - **Emails de invitación**: visibles solo para `ADMIN` o el propio usuario.
 - **Previews de invitación/link** (`/invitar/[token]`, `/unirse/[token]`): devuelven únicamente `tripName`, fechas, `inviterName` y cantidad de miembros activos. Nunca exponen gastos, saldos, correos ni datos de cobro.
 - **Validación de email en invitación por correo**: aceptar exige coincidencia exacta entre el email de la sesión SSO y el email invitado.

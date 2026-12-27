@@ -95,8 +95,16 @@ export async function acceptInvitationAction(
         return invite.tripId;
       }
 
-      const paymentProfileId = parsed.data.paymentProfileId ?? null;
+      let paymentProfileId = parsed.data.paymentProfileId ?? null;
       const customPaymentDetails = parsed.data.customPaymentDetails?.trim() || null;
+
+      if (!paymentProfileId && !customPaymentDetails) {
+        const defaultProfile = await tx.paymentProfile.findFirst({
+          where: { userId: user.id, isDefault: true },
+          select: { id: true }
+        });
+        paymentProfileId = defaultProfile?.id ?? null;
+      }
 
       if (invite.memberId) {
         await tx.tripMember.update({

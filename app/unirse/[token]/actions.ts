@@ -99,6 +99,17 @@ export async function joinByLinkAction(
         throw new PermissionError('Este enlace ya alcanzó el máximo de usos', 400);
       }
 
+      let paymentProfileId = parsed.data.paymentProfileId ?? null;
+      const customPaymentDetails = parsed.data.customPaymentDetails?.trim() || null;
+
+      if (!paymentProfileId && !customPaymentDetails) {
+        const defaultProfile = await tx.paymentProfile.findFirst({
+          where: { userId: user.id, isDefault: true },
+          select: { id: true }
+        });
+        paymentProfileId = defaultProfile?.id ?? null;
+      }
+
       await tx.tripMember.create({
         data: {
           tripId: link.tripId,
@@ -107,8 +118,8 @@ export async function joinByLinkAction(
           displayName,
           role: 'MEMBER',
           status: 'ACTIVE',
-          paymentProfileId: parsed.data.paymentProfileId ?? null,
-          customPaymentDetails: parsed.data.customPaymentDetails?.trim() || null,
+          paymentProfileId,
+          customPaymentDetails,
           joinedAt: new Date()
         }
       });

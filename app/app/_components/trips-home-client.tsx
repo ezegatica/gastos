@@ -30,6 +30,7 @@ import Link from 'next/link';
 import { useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { reorderTripsAction } from '@/app/app/actions';
+import { CreatePaymentProfileDialog } from '@/components/create-payment-profile-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -204,12 +205,16 @@ function TripCardRow({
 }
 
 export function TripsHomeClient({
-  initialTrips
+  initialTrips,
+  hasPaymentProfile = true
 }: {
   initialTrips: TripSummaryCard[];
+  hasPaymentProfile?: boolean;
 }) {
   const [trips, setTrips] = useState<TripSummaryCard[]>(initialTrips);
   const [createOpen, setCreateOpen] = useState(false);
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [hasProfile, setHasProfile] = useState(hasPaymentProfile);
   const [closedOpen, setClosedOpen] = useState(false);
   const [, startTransition] = useTransition();
 
@@ -276,6 +281,25 @@ export function TripsHomeClient({
           Nuevo viaje
         </Button>
       </div>
+
+      {!hasProfile && (
+        <Card className="flex flex-col gap-3 border-primary/30 bg-accent/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium">Falta tu perfil de cobro</p>
+            <p className="text-xs text-muted-foreground">
+              Cargá tu alias, CBU o datos para que el resto sepa cómo transferirte.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="shrink-0"
+            onClick={() => setPaymentDialogOpen(true)}
+          >
+            Crear perfil
+          </Button>
+        </Card>
+      )}
 
       {activeTrips.length === 1 && (
         <Button asChild size="lg" className="w-full sm:w-auto">
@@ -407,6 +431,12 @@ export function TripsHomeClient({
         open={createOpen}
         onOpenChange={setCreateOpen}
         existingTrips={trips}
+      />
+
+      <CreatePaymentProfileDialog
+        open={paymentDialogOpen}
+        onOpenChange={setPaymentDialogOpen}
+        onCreated={() => setHasProfile(true)}
       />
     </div>
   );
