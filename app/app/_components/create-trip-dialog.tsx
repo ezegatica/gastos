@@ -122,7 +122,7 @@ export function CreateTripDialog({
       setName('');
       setBudgetPerPerson('');
       setCloneFromTripId('');
-      router.push(`/app/viajes/${res.data.tripId}`);
+      router.push(`/app/viajes/${res.data.tripId}?invitar=1`);
     });
   };
 

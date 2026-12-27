@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Plus, WifiOff } from 'lucide-react';
+import { ArrowLeft, Plus, UserPlus, WifiOff } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +21,7 @@ import { formatDateShort } from '@/lib/utils';
 import { ActivityTab } from './activity-tab';
 import { ExpenseDrawer } from './expense-drawer';
 import { ExpensesTab } from './expenses-tab';
+import { InvitePeopleDialog } from './invite-people-dialog';
 import { MemberNetsStrip } from './member-nets-strip';
 import { SettingsTab } from './settings-tab';
 import { SettlementsTab } from './settlements-tab';
@@ -28,10 +29,12 @@ import { SummaryTab } from './summary-tab';
 
 export function TripWorkspace({
   initialTrip,
-  autoOpenNewExpense = false
+  autoOpenNewExpense = false,
+  autoOpenInvite = false
 }: {
   initialTrip: TripDetailDTO;
   autoOpenNewExpense?: boolean;
+  autoOpenInvite?: boolean;
 }) {
   const [trip, setTrip] = useState<TripDetailDTO>(initialTrip);
   const [isOffline, setIsOffline] = useState(false);
@@ -39,6 +42,7 @@ export function TripWorkspace({
   const [activeTab, setActiveTab] = useState('gastos');
 
   const [drawerOpen, setDrawerOpen] = useState(autoOpenNewExpense);
+  const [inviteOpen, setInviteOpen] = useState(autoOpenInvite);
   const [editingExpense, setEditingExpense] = useState<SerializedExpense | null>(null);
 
   // Sync latest server data into state + offline snapshot
@@ -95,7 +99,20 @@ export function TripWorkspace({
   const handleDrawerOpenChange = (open: boolean) => {
     setDrawerOpen(open);
     if (!open && typeof window !== 'undefined' && window.location.search.includes('nuevo=')) {
-      window.history.replaceState(null, '', window.location.pathname);
+      const next = new URLSearchParams(window.location.search);
+      next.delete('nuevo');
+      const qs = next.toString();
+      window.history.replaceState(null, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+    }
+  };
+
+  const handleInviteOpenChange = (open: boolean) => {
+    setInviteOpen(open);
+    if (!open && typeof window !== 'undefined' && window.location.search.includes('invitar=')) {
+      const next = new URLSearchParams(window.location.search);
+      next.delete('invitar');
+      const qs = next.toString();
+      window.history.replaceState(null, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
     }
   };
 
@@ -132,10 +149,23 @@ export function TripWorkspace({
         </div>
 
         {trip.status === 'ACTIVE' && (
-          <Button onClick={openNewExpense} className="hidden shrink-0 sm:inline-flex">
-            <Plus className="h-4 w-4" />
-            Nuevo gasto
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            {trip.myRole === 'ADMIN' && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setInviteOpen(true)}
+                className="sm:h-9 sm:px-3 sm:text-sm"
+              >
+                <UserPlus className="h-4 w-4" />
+                Invitar
+              </Button>
+            )}
+            <Button onClick={openNewExpense} className="hidden sm:inline-flex">
+              <Plus className="h-4 w-4" />
+              Nuevo gasto
+            </Button>
+          </div>
         )}
       </div>
 
@@ -210,6 +240,14 @@ export function TripWorkspace({
         editingExpense={editingExpense}
         onQueuedOffline={refreshPending}
       />
+
+      {trip.myRole === 'ADMIN' && (
+        <InvitePeopleDialog
+          open={inviteOpen}
+          onOpenChange={handleInviteOpenChange}
+          trip={trip}
+        />
+      )}
     </div>
   );
 }
