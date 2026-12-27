@@ -30,9 +30,15 @@ import Link from 'next/link';
 import { useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { reorderTripsAction } from '@/app/app/actions';
+import { CreatePaymentProfileDialog } from '@/components/create-payment-profile-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger
+} from '@/components/ui/popover';
 import type { TripSummaryCard } from '@/lib/types';
 import { cn, formatDateShort, formatMoney } from '@/lib/utils';
 import { CreateTripDialog } from './create-trip-dialog';
@@ -124,71 +130,91 @@ function TripCardRow({
           </div>
         )}
 
-        <Link
-          href={`/app/viajes/${trip.id}`}
-          className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate text-base font-semibold leading-tight">
-                {trip.name}
-              </h3>
-              {statusBadge}
-              {trip.pendingConfirmationsCount > 0 && (
-                <Badge variant="warning" className="tabular-nums">
-                  {trip.pendingConfirmationsCount}{' '}
-                  {trip.pendingConfirmationsCount === 1
-                    ? 'por confirmar'
-                    : 'por confirmar'}
-                </Badge>
-              )}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Link
+            href={`/app/viajes/${trip.id}`}
+            className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="truncate text-base font-semibold leading-tight">
+                  {trip.name}
+                </h3>
+                {statusBadge}
+                {trip.pendingConfirmationsCount > 0 && (
+                  <Badge variant="warning" className="tabular-nums">
+                    {trip.pendingConfirmationsCount} por confirmar
+                  </Badge>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span className="tabular-nums">
+                  {formatDateShort(trip.startDate)} – {formatDateShort(trip.endDate)}
+                </span>
+                <span className="inline-flex items-center gap-1 tabular-nums">
+                  <Users className="h-3.5 w-3.5" />
+                  {trip.memberCount}
+                </span>
+                {trip.status === 'ACTIVE' && trip.suggestedPayerName && (
+                  <span>Le toca: {trip.suggestedPayerName}</span>
+                )}
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span className="tabular-nums">
-                {formatDateShort(trip.startDate)} – {formatDateShort(trip.endDate)}
+            <div className="flex items-center justify-between gap-4 border-t border-border pt-2.5 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
+              <span className="text-xs text-muted-foreground sm:hidden">
+                Tu saldo
               </span>
-              <span className="inline-flex items-center gap-1 tabular-nums">
-                <Users className="h-3.5 w-3.5" />
-                {trip.memberCount}
-              </span>
-              {trip.status === 'ACTIVE' && trip.suggestedPayerName && (
-                <span>Le toca: {trip.suggestedPayerName}</span>
-              )}
+              <p
+                className={cn(
+                  'text-base font-semibold tabular-nums',
+                  netPositive && 'text-positive',
+                  netNegative && 'text-negative',
+                  !netPositive && !netNegative && 'text-muted-foreground'
+                )}
+              >
+                {formatMoney(trip.myNetBase, trip.baseCurrency, { signed: true })}
+              </p>
+              <p className="hidden text-xs text-muted-foreground tabular-nums sm:block">
+                Total {formatMoney(trip.totalSpentBase, trip.baseCurrency)}
+              </p>
             </div>
-          </div>
+          </Link>
 
-          <div className="flex items-center justify-between gap-4 border-t border-border pt-2.5 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
-            <span className="text-xs text-muted-foreground sm:hidden">
-              Tu saldo
-            </span>
-            <p
-              className={cn(
-                'text-base font-semibold tabular-nums',
-                netPositive && 'text-positive',
-                netNegative && 'text-negative',
-                !netPositive && !netNegative && 'text-muted-foreground'
-              )}
-            >
-              {formatMoney(trip.myNetBase, trip.baseCurrency, { signed: true })}
-            </p>
-            <p className="hidden text-xs text-muted-foreground tabular-nums sm:block">
-              Total {formatMoney(trip.totalSpentBase, trip.baseCurrency)}
-            </p>
-          </div>
-        </Link>
+          {trip.status === 'ACTIVE' && (
+            <div className="flex items-center justify-end border-t border-border px-4 py-2">
+              <Button
+                asChild
+                size="sm"
+                variant={trip.phase !== 'upcoming' ? 'secondary' : 'ghost'}
+              >
+                <Link href={`/app/viajes/${trip.id}?nuevo=1`}>
+                  <Plus className="h-3.5 w-3.5" />
+                  {trip.phase !== 'upcoming'
+                    ? 'Cargar gasto'
+                    : 'Gasto pre-viaje'}
+                </Link>
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
     </Card>
   );
 }
 
 export function TripsHomeClient({
-  initialTrips
+  initialTrips,
+  hasPaymentProfile = true
 }: {
   initialTrips: TripSummaryCard[];
+  hasPaymentProfile?: boolean;
 }) {
   const [trips, setTrips] = useState<TripSummaryCard[]>(initialTrips);
   const [createOpen, setCreateOpen] = useState(false);
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [hasProfile, setHasProfile] = useState(hasPaymentProfile);
   const [closedOpen, setClosedOpen] = useState(false);
   const [, startTransition] = useTransition();
 
@@ -244,14 +270,84 @@ export function TripsHomeClient({
   };
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Viajes</h1>
-        <Button onClick={() => setCreateOpen(true)}>
+        <Button
+          variant={activeTrips.length > 0 ? 'outline' : 'default'}
+          onClick={() => setCreateOpen(true)}
+        >
           <Plus className="h-4 w-4" />
           Nuevo viaje
         </Button>
       </div>
+
+      {!hasProfile && (
+        <Card className="flex flex-col gap-3 border-primary/30 bg-accent/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium">Falta tu perfil de cobro</p>
+            <p className="text-xs text-muted-foreground">
+              Cargá tu alias, CBU o datos para que el resto sepa cómo transferirte.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="shrink-0"
+            onClick={() => setPaymentDialogOpen(true)}
+          >
+            Crear perfil
+          </Button>
+        </Card>
+      )}
+
+      {activeTrips.length === 1 && (
+        <Button asChild size="lg" className="w-full sm:w-auto">
+          <Link href={`/app/viajes/${activeTrips[0].id}?nuevo=1`}>
+            <Plus className="h-4 w-4" />
+            <span className="truncate">
+              Cargar gasto en {activeTrips[0].name}
+            </span>
+          </Link>
+        </Button>
+      )}
+
+      {activeTrips.length > 1 && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button size="lg" className="w-full sm:w-auto">
+              <Plus className="h-4 w-4" />
+              Cargar gasto
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-72 p-1.5">
+            <div className="space-y-0.5">
+              {activeTrips.map((trip) => (
+                <Link
+                  key={trip.id}
+                  href={`/app/viajes/${trip.id}?nuevo=1`}
+                  className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-secondary"
+                >
+                  <span className="truncate font-medium">{trip.name}</span>
+                  <span
+                    className={cn(
+                      'shrink-0 text-xs font-medium tabular-nums',
+                      trip.myNetBase > 0.004 && 'text-positive',
+                      trip.myNetBase < -0.004 && 'text-negative',
+                      Math.abs(trip.myNetBase) <= 0.004 &&
+                        'text-muted-foreground'
+                    )}
+                  >
+                    {formatMoney(trip.myNetBase, trip.baseCurrency, {
+                      signed: true
+                    })}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+      )}
 
       {trips.length === 0 ? (
         <Card className="p-8 text-center">
@@ -335,6 +431,12 @@ export function TripsHomeClient({
         open={createOpen}
         onOpenChange={setCreateOpen}
         existingTrips={trips}
+      />
+
+      <CreatePaymentProfileDialog
+        open={paymentDialogOpen}
+        onOpenChange={setPaymentDialogOpen}
+        onCreated={() => setHasProfile(true)}
       />
     </div>
   );

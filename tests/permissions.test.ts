@@ -71,6 +71,36 @@ describe('permissions & privacy', () => {
     });
   });
 
+  it('falls back to userDefaultPaymentProfile for ACTIVE members only', () => {
+    const defaultProfile = {
+      title: 'Default ARS',
+      emoji: '🏦',
+      details: 'default.alias.test'
+    };
+
+    expect(
+      resolveEffectivePaymentDetails({
+        status: 'ACTIVE',
+        customPaymentDetails: null,
+        paymentProfile: null,
+        userDefaultPaymentProfile: defaultProfile
+      })
+    ).toEqual({
+      details: 'default.alias.test',
+      title: 'Default ARS',
+      emoji: '🏦'
+    });
+
+    expect(
+      resolveEffectivePaymentDetails({
+        status: 'PENDING_INVITE',
+        customPaymentDetails: null,
+        paymentProfile: null,
+        userDefaultPaymentProfile: defaultProfile
+      })
+    ).toEqual({ details: null, title: null, emoji: null });
+  });
+
   it('only exposes invitedEmail to ADMIN or self', () => {
     expect(canViewInvitedEmail('ADMIN', 'u1', { userId: 'u2' })).toBe(true);
     expect(canViewInvitedEmail('MEMBER', 'u2', { userId: 'u2' })).toBe(true);

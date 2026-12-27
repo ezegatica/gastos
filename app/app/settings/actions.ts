@@ -1,11 +1,36 @@
 'use server';
 
+import type { Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { MAX_PAYMENT_PROFILES_PER_USER } from '@/lib/constants';
 import { prisma } from '@/lib/db';
 import { PermissionError, requireAuthUser } from '@/lib/permissions';
 import type { ActionResult, SerializedPaymentProfile } from '@/lib/types';
+
+async function applyDefaultProfileToActiveTrips(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  profileId: string
+) {
+  await tx.tripMember.updateMany({
+    where: {
+      userId,
+      status: 'ACTIVE',
+      trip: { status: 'ACTIVE' }
+    },
+    data: {
+      paymentProfileId: profileId,
+      customPaymentDetails: null
+    }
+  });
+}
+
+function revalidatePaymentPaths() {
+  revalidatePath('/app/settings');
+  revalidatePath('/app');
+  revalidatePath('/app/viajes', 'layout');
+}
 
 const profileSchema = z.object({
   title: z.string().trim().min(1, 'Ingresá un nombre para este perfil').max(60),
@@ -64,7 +89,7 @@ export async function createPaymentProfileAction(
           data: { isDefault: false }
         });
       }
-      return tx.paymentProfile.create({
+      const created = await tx.paymentProfile.create({
         data: {
           userId: user.id,
           title: parsed.data.title,
@@ -74,10 +99,13 @@ export async function createPaymentProfileAction(
           sortOrder: count
         }
       });
+      if (shouldBeDefault) {
+        await applyDefaultProfileToActiveTrips(tx, user.id, created.id);
+      }
+      return created;
     });
 
-    revalidatePath('/app/settings');
-    revalidatePath('/app');
+    revalidatePaymentPaths();
     return { ok: true, data: serializeProfile(created) };
   } catch (err) {
     if (err instanceof PermissionError) {
@@ -116,7 +144,7 @@ export async function updatePaymentProfileAction(
           data: { isDefault: false }
         });
       }
-      return tx.paymentProfile.update({
+      const updated = await tx.paymentProfile.update({
         where: { id: profileId },
         data: {
           title: parsed.data.title,
@@ -127,9 +155,13 @@ export async function updatePaymentProfileAction(
             : {})
         }
       });
+      if (parsed.data.isDefault) {
+        await applyDefaultProfileToActiveTrips(tx, user.id, updated.id);
+      }
+      return updated;
     });
 
-    revalidatePath('/app/settings');
+    revalidatePaymentPaths();
     return { ok: true, data: serializeProfile(updated) };
   } catch (err) {
     if (err instanceof PermissionError) {
@@ -165,11 +197,23 @@ export async function deletePaymentProfileAction(
             where: { id: next.id },
             data: { isDefault: true }
           });
+          await tx.tripMember.updateMany({
+            where: {
+              userId: user.id,
+              status: 'ACTIVE',
+              trip: { status: 'ACTIVE' },
+              paymentProfileId: null,
+              customPaymentDetails: null
+            },
+            data: {
+              paymentProfileId: next.id
+            }
+          });
         }
       }
     });
 
-    revalidatePath('/app/settings');
+    revalidatePaymentPaths();
     return { ok: true, data: undefined };
   } catch (err) {
     if (err instanceof PermissionError) {
@@ -192,18 +236,19 @@ export async function setDefaultPaymentProfileAction(
       return { ok: false, error: 'Perfil no encontrado' };
     }
 
-    await prisma.$transaction([
-      prisma.paymentProfile.updateMany({
+    await prisma.$transaction(async (tx) => {
+      await tx.paymentProfile.updateMany({
         where: { userId: user.id, isDefault: true },
         data: { isDefault: false }
-      }),
-      prisma.paymentProfile.update({
+      });
+      await tx.paymentProfile.update({
         where: { id: profileId },
         data: { isDefault: true }
-      })
-    ]);
+      });
+      await applyDefaultProfileToActiveTrips(tx, user.id, profileId);
+    });
 
-    revalidatePath('/app/settings');
+    revalidatePaymentPaths();
     return { ok: true, data: undefined };
   } catch (err) {
     if (err instanceof PermissionError) {

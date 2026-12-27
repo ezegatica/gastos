@@ -20,6 +20,11 @@ export interface PaymentDetailsHolder {
     emoji: string;
     details: string;
   } | null;
+  userDefaultPaymentProfile?: {
+    title: string;
+    emoji: string;
+    details: string;
+  } | null;
 }
 
 /**
@@ -49,6 +54,14 @@ export function resolveEffectivePaymentDetails(member: PaymentDetailsHolder): {
       details: member.paymentProfile.details.trim(),
       title: member.paymentProfile.title,
       emoji: member.paymentProfile.emoji
+    };
+  }
+
+  if (member.userDefaultPaymentProfile?.details?.trim()) {
+    return {
+      details: member.userDefaultPaymentProfile.details.trim(),
+      title: member.userDefaultPaymentProfile.title,
+      emoji: member.userDefaultPaymentProfile.emoji
     };
   }
 

@@ -1090,6 +1090,11 @@ export async function revokeInvitationAction(
           await tx.tripMember.deleteMany({
             where: { id: inv.memberId, status: 'PENDING_INVITE' }
           });
+        } else {
+          await tx.tripMember.updateMany({
+            where: { id: inv.memberId, status: 'PENDING_INVITE' },
+            data: { status: 'GHOST', invitedEmail: null }
+          });
         }
       }
 
@@ -1108,6 +1113,292 @@ export async function revokeInvitationAction(
     return { ok: true, data: undefined };
   } catch (err) {
     return handleActionError(err, 'No se pudo revocar la invitación');
+  }
+}
+
+const linkGhostEmailSchema = z.object({
+  email: z.string().trim().email('Ingresá un correo electrónico válido').max(255)
+});
+
+export async function linkGhostMemberByEmailAction(
+  tripId: string,
+  memberId: string,
+  rawInput: unknown
+): Promise<ActionResult<{ invitationId: string; emailSent: boolean }>> {
+  try {
+    const { user, trip } = await requireTripAdmin(tripId);
+    requireTripOpen(trip);
+
+    const parsed = linkGhostEmailSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: parsed.error.issues[0]?.message ?? 'Email inválido'
+      };
+    }
+
+    const email = parsed.data.email.toLowerCase();
+
+    const member = await prisma.tripMember.findFirst({
+      where: { id: memberId, tripId }
+    });
+    if (!member || member.status !== 'GHOST' || member.userId !== null) {
+      return {
+        ok: false,
+        error: 'Solo podés vincular un participante sin cuenta'
+      };
+    }
+
+    const alreadyActive = await prisma.tripMember.findFirst({
+      where: {
+        tripId,
+        status: 'ACTIVE',
+        OR: [{ invitedEmail: email }, { user: { email } }]
+      },
+      select: { id: true }
+    });
+    if (alreadyActive) {
+      return {
+        ok: false,
+        error:
+          'Ese correo ya participa del viaje. Podés transferir los gastos directamente a su cuenta.'
+      };
+    }
+
+    const existingPending = await prisma.tripInvitation.findFirst({
+      where: { tripId, email, status: 'PENDING' },
+      select: { id: true }
+    });
+    if (existingPending) {
+      return {
+        ok: false,
+        error: 'Ya hay una invitación pendiente para ese correo'
+      };
+    }
+
+    const rawToken = generateOpaqueToken(24);
+    const tokenHash = hashInviteToken(rawToken);
+    const expiresAt = new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
+
+    const invitation = await prisma.$transaction(async (tx) => {
+      await tx.tripMember.update({
+        where: { id: memberId },
+        data: {
+          status: 'PENDING_INVITE',
+          invitedEmail: email
+        }
+      });
+
+      const inv = await tx.tripInvitation.create({
+        data: {
+          tripId,
+          memberId,
+          email,
+          tokenHash,
+          status: 'PENDING',
+          invitedById: user.id,
+          expiresAt
+        },
+        select: { id: true }
+      });
+
+      await recordAuditLog(tx, {
+        tripId,
+        actorUserId: user.id,
+        actorName: actorDisplayName(user),
+        action: 'GHOST_LINK_INVITED',
+        entityType: 'TripInvitation',
+        entityId: inv.id,
+        summary: `Invitó a ${email} para vincular con ${member.displayName}`
+      });
+
+      return inv;
+    });
+
+    const emailRes = await sendTripInviteEmail({
+      to: email,
+      inviterName: actorDisplayName(user),
+      tripName: trip.name,
+      startDateLabel: formatDateShort(trip.startDate.toISOString().slice(0, 10)),
+      endDateLabel: formatDateShort(trip.endDate.toISOString().slice(0, 10)),
+      inviteUrl: `${APP_BASE_URL}/invitar/${rawToken}`,
+      inviteToken: rawToken,
+      expiresAtIso: expiresAt.toISOString(),
+      idempotencyKey: `gastos-invite-${invitation.id}`
+    });
+
+    revalidateTrip(tripId);
+    return { ok: true, data: { invitationId: invitation.id, emailSent: emailRes.ok } };
+  } catch (err) {
+    return handleActionError(err, 'No se pudo enviar la invitación para vincular');
+  }
+}
+
+export async function mergeGhostIntoActiveMemberAction(
+  tripId: string,
+  ghostMemberId: string,
+  targetMemberId: string
+): Promise<ActionResult> {
+  try {
+    const { user, trip } = await requireTripAdmin(tripId);
+    requireTripOpen(trip);
+
+    if (!ghostMemberId || !targetMemberId || ghostMemberId === targetMemberId) {
+      return { ok: false, error: 'Participantes inválidos' };
+    }
+
+    await prisma.$transaction(async (tx) => {
+      const [ghost, target] = await Promise.all([
+        tx.tripMember.findFirst({ where: { id: ghostMemberId, tripId } }),
+        tx.tripMember.findFirst({ where: { id: targetMemberId, tripId } })
+      ]);
+
+      if (!ghost || ghost.status !== 'GHOST' || ghost.userId !== null) {
+        throw new PermissionError(
+          'Solo podés transferir gastos desde un participante sin cuenta',
+          400
+        );
+      }
+      if (!target || target.status !== 'ACTIVE') {
+        throw new PermissionError(
+          'El destinatario debe ser un miembro activo del viaje',
+          400
+        );
+      }
+
+      const directTransfers = await tx.settlementTransfer.findMany({
+        where: {
+          tripId,
+          OR: [
+            { fromMemberId: ghost.id, toMemberId: target.id },
+            { fromMemberId: target.id, toMemberId: ghost.id }
+          ]
+        }
+      });
+
+      const blocking = directTransfers.some(
+        (t) => t.status !== 'CONFIRMED' || t.settlementId !== null
+      );
+      if (blocking) {
+        throw new PermissionError(
+          'Primero resolvé las transferencias pendientes o consolidadas entre ambos participantes',
+          400
+        );
+      }
+
+      if (directTransfers.length > 0) {
+        await tx.settlementTransfer.deleteMany({
+          where: { id: { in: directTransfers.map((t) => t.id) } }
+        });
+      }
+
+      // Merge ExpensePayer rows
+      const ghostPayers = await tx.expensePayer.findMany({
+        where: { memberId: ghost.id }
+      });
+      for (const gp of ghostPayers) {
+        const existingTarget = await tx.expensePayer.findUnique({
+          where: {
+            expenseId_memberId: { expenseId: gp.expenseId, memberId: target.id }
+          }
+        });
+        if (existingTarget) {
+          await tx.expensePayer.update({
+            where: { id: existingTarget.id },
+            data: {
+              amount: fromCents(toCents(existingTarget.amount.toNumber()) + toCents(gp.amount.toNumber())),
+              baseAmount: fromCents(toCents(existingTarget.baseAmount.toNumber()) + toCents(gp.baseAmount.toNumber()))
+            }
+          });
+          await tx.expensePayer.delete({ where: { id: gp.id } });
+        } else {
+          await tx.expensePayer.update({
+            where: { id: gp.id },
+            data: { memberId: target.id }
+          });
+        }
+      }
+
+      // Merge ExpenseSplit rows
+      const ghostSplits = await tx.expenseSplit.findMany({
+        where: { memberId: ghost.id }
+      });
+      for (const gs of ghostSplits) {
+        const existingTarget = await tx.expenseSplit.findUnique({
+          where: {
+            expenseId_memberId: { expenseId: gs.expenseId, memberId: target.id }
+          }
+        });
+        if (existingTarget) {
+          const pct =
+            existingTarget.percentage !== null || gs.percentage !== null
+              ? Number(
+                  (
+                    (existingTarget.percentage?.toNumber() ?? 0) +
+                    (gs.percentage?.toNumber() ?? 0)
+                  ).toFixed(4)
+                )
+              : null;
+          const shares =
+            existingTarget.shares !== null || gs.shares !== null
+              ? Number(
+                  (
+                    (existingTarget.shares?.toNumber() ?? 0) +
+                    (gs.shares?.toNumber() ?? 0)
+                  ).toFixed(4)
+                )
+              : null;
+          await tx.expenseSplit.update({
+            where: { id: existingTarget.id },
+            data: {
+              amount: fromCents(toCents(existingTarget.amount.toNumber()) + toCents(gs.amount.toNumber())),
+              baseAmount: fromCents(toCents(existingTarget.baseAmount.toNumber()) + toCents(gs.baseAmount.toNumber())),
+              percentage: pct,
+              shares
+            }
+          });
+          await tx.expenseSplit.delete({ where: { id: gs.id } });
+        } else {
+          await tx.expenseSplit.update({
+            where: { id: gs.id },
+            data: { memberId: target.id }
+          });
+        }
+      }
+
+      // Reassign remaining transfers
+      await tx.settlementTransfer.updateMany({
+        where: { tripId, fromMemberId: ghost.id },
+        data: { fromMemberId: target.id }
+      });
+      await tx.settlementTransfer.updateMany({
+        where: { tripId, toMemberId: ghost.id },
+        data: { toMemberId: target.id }
+      });
+
+      // Revoke any pending invitations pointing to the ghost
+      await tx.tripInvitation.updateMany({
+        where: { tripId, memberId: ghost.id, status: 'PENDING' },
+        data: { status: 'REVOKED' }
+      });
+
+      await tx.tripMember.delete({ where: { id: ghost.id } });
+
+      await recordAuditLog(tx, {
+        tripId,
+        actorUserId: user.id,
+        actorName: actorDisplayName(user),
+        action: 'GHOST_MERGED',
+        entityType: 'TripMember',
+        entityId: target.id,
+        summary: `Vinculó los gastos de "${ghost.displayName}" con ${target.displayName}`
+      });
+    });
+
+    revalidateTrip(tripId);
+    return { ok: true, data: undefined };
+  } catch (err) {
+    return handleActionError(err, 'No se pudieron transferir los gastos');
   }
 }
 
@@ -1433,7 +1724,17 @@ export async function createSettlementAction(
           tx.tripMember.findMany({
             where: { tripId },
             include: {
-              user: { select: { email: true, displayName: true } },
+              user: {
+                select: {
+                  email: true,
+                  displayName: true,
+                  paymentProfiles: {
+                    where: { isDefault: true },
+                    take: 1,
+                    select: { title: true, emoji: true, details: true }
+                  }
+                }
+              },
               paymentProfile: { select: { title: true, emoji: true, details: true } }
             }
           }),
@@ -1586,7 +1887,9 @@ export async function createSettlementAction(
                 ? resolveEffectivePaymentDetails({
                     status: receiver.status,
                     customPaymentDetails: receiver.customPaymentDetails,
-                    paymentProfile: receiver.paymentProfile
+                    paymentProfile: receiver.paymentProfile,
+                    userDefaultPaymentProfile:
+                      receiver.user?.paymentProfiles?.[0] ?? null
                   })
                 : { details: null };
               return {

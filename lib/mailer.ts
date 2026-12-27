@@ -3,21 +3,26 @@ interface MailerResult {
   error?: string;
 }
 
-const MAILER_URL = process.env.MAILER_API_URL || 'https://tuco.eze.net.ar/api/send';
+const MAILER_URL =
+  process.env.MAILER_API_URL?.trim() || 'https://tuco.eze.net.ar/api/send';
 
 async function sendTemplateEmail(params: {
   to: string;
   template: string;
   templateVersion: number;
   sender: string;
-  variables: Record<string, unknown>;
+  params: Record<string, unknown>;
   idempotencyKey: string;
 }): Promise<MailerResult> {
-  const apiKey = process.env.MAILER_API_KEY;
+  const apiKey = process.env.MAILER_API_KEY?.trim();
   if (!apiKey) {
-    console.warn(`[mailer] MAILER_API_KEY not configured — skipped ${params.template} to ${params.to}`);
+    console.warn(
+      `[mailer] MAILER_API_KEY not configured — skipped ${params.template} to ${params.to}`
+    );
     return { ok: false, error: 'MAILER_API_KEY no configurada' };
   }
+
+  const environment = process.env.MAILER_ENV?.trim() || 'production';
 
   try {
     const res = await fetch(MAILER_URL, {
@@ -31,22 +36,25 @@ async function sendTemplateEmail(params: {
         sender: params.sender,
         template: params.template,
         templateVersion: params.templateVersion,
-        variables: params.variables,
+        params: params.params,
         idempotencyKey: params.idempotencyKey,
-        env: process.env.MAILER_ENV || 'production'
+        environment
       }),
       signal: AbortSignal.timeout(8000)
     });
 
     if (!res.ok) {
       const body = await res.text().catch(() => '');
-      console.error(`[mailer] ${params.template} failed (${res.status}): ${body.slice(0, 200)}`);
+      console.error(
+        `[mailer] ${params.template} failed (${res.status}): ${body.slice(0, 200)}`
+      );
       return { ok: false, error: `Error del servicio de email (${res.status})` };
     }
 
     return { ok: true };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Error de red enviando email';
+    const message =
+      err instanceof Error ? err.message : 'Error de red enviando email';
     console.error(`[mailer] ${params.template} error:`, message);
     return { ok: false, error: message };
   }
@@ -69,7 +77,7 @@ export async function sendTripInviteEmail(params: {
     template: 'gastos-trip-invite',
     templateVersion: 1,
     idempotencyKey: params.idempotencyKey,
-    variables: {
+    params: {
       inviterName: params.inviterName,
       tripName: params.tripName,
       startDateLabel: params.startDateLabel,
@@ -105,14 +113,21 @@ export async function sendSettlementSummaryEmail(params: {
     template: 'gastos-settlement-summary',
     templateVersion: 1,
     idempotencyKey: params.idempotencyKey,
-    variables: {
+    params: {
       recipientName: params.recipientName,
       tripName: params.tripName,
       settlementLabel: params.settlementLabel,
       isFinal: params.isFinal,
       currency: params.currency,
-      outgoing: params.outgoing,
-      incoming: params.incoming,
+      outgoing: params.outgoing.map((item) => ({
+        toName: item.counterpartyName,
+        amountFormatted: item.amountLabel,
+        paymentDetails: item.paymentDetails ?? null
+      })),
+      incoming: params.incoming.map((item) => ({
+        fromName: item.counterpartyName,
+        amountFormatted: item.amountLabel
+      })),
       tripUrl: params.tripUrl
     }
   });

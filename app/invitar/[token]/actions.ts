@@ -95,8 +95,16 @@ export async function acceptInvitationAction(
         return invite.tripId;
       }
 
-      const paymentProfileId = parsed.data.paymentProfileId ?? null;
+      let paymentProfileId = parsed.data.paymentProfileId ?? null;
       const customPaymentDetails = parsed.data.customPaymentDetails?.trim() || null;
+
+      if (!paymentProfileId && !customPaymentDetails) {
+        const defaultProfile = await tx.paymentProfile.findFirst({
+          where: { userId: user.id, isDefault: true },
+          select: { id: true }
+        });
+        paymentProfileId = defaultProfile?.id ?? null;
+      }
 
       if (invite.memberId) {
         await tx.tripMember.update({
@@ -210,6 +218,11 @@ export async function declineInvitationAction(
         if (payers === 0 && splits === 0 && outT === 0 && inT === 0) {
           await tx.tripMember.deleteMany({
             where: { id: invite.memberId, status: 'PENDING_INVITE' }
+          });
+        } else {
+          await tx.tripMember.updateMany({
+            where: { id: invite.memberId, status: 'PENDING_INVITE' },
+            data: { status: 'GHOST', invitedEmail: null }
           });
         }
       }

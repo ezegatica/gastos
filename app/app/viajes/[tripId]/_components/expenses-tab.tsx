@@ -21,6 +21,7 @@ import { CategoryIcon } from '@/components/category-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -268,20 +269,23 @@ export function ExpensesTab({
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <Label className="text-xs">Desde</Label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={filterFrom}
-                  onChange={(e) => setFilterFrom(e.target.value)}
-                  className="h-8 text-xs"
+                  onChange={setFilterFrom}
+                  clearable
+                  placeholder="Desde"
+                  className="h-8 px-2 text-xs"
                 />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Hasta</Label>
-                <Input
-                  type="date"
+                <DatePicker
                   value={filterTo}
-                  onChange={(e) => setFilterTo(e.target.value)}
-                  className="h-8 text-xs"
+                  min={filterFrom || undefined}
+                  onChange={setFilterTo}
+                  clearable
+                  placeholder="Hasta"
+                  className="h-8 px-2 text-xs"
                 />
               </div>
             </div>

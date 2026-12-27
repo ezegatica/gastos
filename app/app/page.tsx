@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { ensureDbUser } from '@/lib/auth';
+import { prisma } from '@/lib/db';
 import { getHomeTripsForUser } from '@/lib/trip-queries';
 import { TripsHomeClient } from './_components/trips-home-client';
 
@@ -11,6 +12,15 @@ export default async function AppHomePage() {
     redirect('/auth/login?next=/app');
   }
 
-  const trips = await getHomeTripsForUser(ensured.user.id);
-  return <TripsHomeClient initialTrips={trips} />;
+  const [trips, profileCount] = await Promise.all([
+    getHomeTripsForUser(ensured.user.id),
+    prisma.paymentProfile.count({ where: { userId: ensured.user.id } })
+  ]);
+
+  return (
+    <TripsHomeClient
+      initialTrips={trips}
+      hasPaymentProfile={profileCount > 0}
+    />
+  );
 }
