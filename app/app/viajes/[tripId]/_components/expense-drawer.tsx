@@ -15,6 +15,7 @@ import {
 } from '@/app/app/viajes/[tripId]/actions';
 import { CategoryIcon } from '@/components/category-icon';
 import { Button } from '@/components/ui/button';
+import { DateTimePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
@@ -32,7 +33,7 @@ import type {
   SplitType,
   TripDetailDTO
 } from '@/lib/types';
-import { cn, formatMoney } from '@/lib/utils';
+import { cn, formatDateTimeInputDisplay, formatMoney, resolveDateLocale } from '@/lib/utils';
 
 const SPLIT_LABELS: Record<SplitType, string> = {
   EQUAL: 'Iguales',
@@ -715,12 +716,7 @@ export function ExpenseDrawer({
             >
               <Calendar className="h-4 w-4" />
               <span className="truncate tabular-nums">
-                {new Date(occurredAtLocal).toLocaleString('es-AR', {
-                  day: '2-digit',
-                  month: '2-digit',
-                  hour: '2-digit',
-                  minute: '2-digit'
-                })}
+                {formatDateTimeInputDisplay(occurredAtLocal, resolveDateLocale())}
               </span>
             </Button>
           </div>
@@ -730,11 +726,10 @@ export function ExpenseDrawer({
               <Label htmlFor="exp-date" className="text-xs text-muted-foreground">
                 Fecha y hora del gasto
               </Label>
-              <Input
+              <DateTimePicker
                 id="exp-date"
-                type="datetime-local"
                 value={occurredAtLocal}
-                onChange={(e) => setOccurredAtLocal(e.target.value)}
+                onChange={setOccurredAtLocal}
               />
             </div>
           )}

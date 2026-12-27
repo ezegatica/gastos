@@ -77,3 +77,120 @@ export function getInitials(name: string): string {
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
+
+const US_TIMEZONES = new Set([
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'America/Phoenix',
+  'America/Anchorage',
+  'Pacific/Honolulu',
+  'America/Detroit',
+  'America/Boise',
+  'America/Juneau',
+  'America/Sitka',
+  'America/Metlakatla',
+  'America/Nome',
+  'America/Yakutat',
+  'America/Adak',
+  'America/Menominee'
+]);
+
+function isUsTimezone(tz: string): boolean {
+  return (
+    US_TIMEZONES.has(tz) ||
+    tz.startsWith('America/Indiana/') ||
+    tz.startsWith('America/Kentucky/') ||
+    tz.startsWith('America/North_Dakota/')
+  );
+}
+
+export function resolveDateLocaleFromEnv(opts: {
+  language?: string;
+  languages?: readonly string[];
+  timeZone?: string;
+}): string {
+  const primary = opts.language?.trim() || opts.languages?.[0]?.trim() || '';
+  if (!primary) return 'es-AR';
+
+  if (primary.toLowerCase() === 'en-us') {
+    const hasSpanish = (opts.languages ?? []).some((l) =>
+      l.toLowerCase().startsWith('es')
+    );
+    const nonUsTz = Boolean(opts.timeZone && !isUsTimezone(opts.timeZone));
+    if (hasSpanish || nonUsTz) {
+      return 'es-AR';
+    }
+  }
+
+  return primary;
+}
+
+export function resolveDateLocale(): string {
+  if (typeof navigator === 'undefined') return 'es-AR';
+  let timeZone: string | undefined;
+  try {
+    timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    timeZone = undefined;
+  }
+  return resolveDateLocaleFromEnv({
+    language: navigator.language,
+    languages: navigator.languages,
+    timeZone
+  });
+}
+
+export function isSundayFirstLocale(locale: string): boolean {
+  const lower = locale.toLowerCase();
+  return (
+    lower === 'en-us' ||
+    lower === 'en-ca' ||
+    lower === 'ja' ||
+    lower.startsWith('ja-') ||
+    lower === 'pt-br'
+  );
+}
+
+export function formatDateInputDisplay(
+  ymd: string,
+  locale = 'es-AR'
+): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd.trim());
+  if (!match) return '';
+  const d = new Date(
+    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  );
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(d);
+}
+
+export function formatDateTimeInputDisplay(
+  localIso: string,
+  locale = 'es-AR'
+): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(localIso.trim());
+  if (!match) return '';
+  const d = new Date(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+    Number(match[4]),
+    Number(match[5])
+  );
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).format(d);
+}

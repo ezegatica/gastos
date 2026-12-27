@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -148,23 +149,22 @@ export function CreateTripDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="trip-start">Inicio</Label>
-              <Input
+              <DatePicker
                 id="trip-start"
-                type="date"
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                required
+                onChange={(next) => {
+                  setStartDate(next);
+                  if (next > endDate) setEndDate(next);
+                }}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="trip-end">Fin</Label>
-              <Input
+              <DatePicker
                 id="trip-end"
-                type="date"
                 value={endDate}
                 min={startDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                required
+                onChange={setEndDate}
               />
             </div>
           </div>

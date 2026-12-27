@@ -42,6 +42,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -390,21 +391,23 @@ export function SettingsTab({ trip }: { trip: TripDetailDTO }) {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="cfg-start">Inicio</Label>
-              <Input
+              <DatePicker
                 id="cfg-start"
-                type="date"
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={(next) => {
+                  setStartDate(next);
+                  if (next > endDate) setEndDate(next);
+                }}
                 disabled={!canEditTrip}
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="cfg-end">Fin</Label>
-              <Input
+              <DatePicker
                 id="cfg-end"
-                type="date"
                 value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
+                min={startDate}
+                onChange={setEndDate}
                 disabled={!canEditTrip}
               />
             </div>
