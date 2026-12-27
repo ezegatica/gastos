@@ -38,6 +38,7 @@ Toda pantalla nueva o editada (especialmente la landing `app/page.tsx`) debe pas
 
 Cada vez que se agregue, cambie o elimine una funcionalidad visible para el usuario en `gastos`:
 1. Actualizar `app/page.tsx` (y `app/_components/landing-preview.tsx` si corresponde) en el **mismo PR** para que la home pública refleje siempre las últimas capacidades reales.
-2. Actualizar los archivos de `docs/` afectados.
-3. Verificar con `python C:\Users\ezequ\.agents\skills\unslop-ui\scripts\count_tells.py --surface app/page.tsx app/_components/landing-preview.tsx`.
-4. Los usuarios autenticados siguen redirigiendo a `/app`; la landing se puede inspeccionar en cualquier momento en `/?landing=1`.
+2. Mantener el copy de la landing pública escrito para viajeros en español cotidiano (`es-AR`), enfocado en qué hace la app y sin jerga técnica de implementación (evitar `DolarAPI`, `IndexedDB`, `PWA`, `semi-optimista`, `CSV`, `grafo`, rutas internas o números de versión).
+3. Actualizar los archivos de `docs/` afectados.
+4. Verificar con `python C:\Users\ezequ\.agents\skills\unslop-ui\scripts\count_tells.py --surface app/page.tsx app/_components/landing-preview.tsx`.
+5. Los usuarios autenticados siguen redirigiendo a `/app`; la landing se puede inspeccionar en cualquier momento en `/?landing=1`.

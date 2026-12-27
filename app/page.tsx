@@ -10,41 +10,40 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getSsoProfile } from '@/lib/auth';
-import packageJson from '@/package.json';
 import { LandingPreview } from './_components/landing-preview';
 
 export const dynamic = 'force-dynamic';
 
 const FEATURES = [
   {
-    title: 'Multimoneda con cotización histórica',
+    title: 'Pagá en cualquier moneda',
     description:
-      'DolarAPI para ARS, USD, EUR, BRL, CLP y UYU con tipo configurable (MEP, oficial, blue, tarjeta o cripto) y API internacional para el resto. Cada gasto guarda la cotización del día y permite ajuste manual.'
+      'Anotá gastos en pesos, dólares, euros, reales o la moneda del destino. Cada compra toma la cotización de ese día (con dólar MEP, blue, oficial o tarjeta si usan pesos) y podés cambiarla después si la tarjeta cerró a otro valor.'
   },
   {
-    title: 'Cinco modos de división',
+    title: 'Dividí como haga falta',
     description:
-      'Repartí en partes iguales, montos exactos, porcentajes, partes proporcionales o todo para otra persona. Soporta múltiples pagadores y calculadora aritmética en el campo de monto.'
+      'Repartí en partes iguales, por lo que pidió cada uno, en porcentajes, por porciones o anotá algo que le pagaste a un amigo. También podés cargar gastos que pagaron entre dos y sumar cuentas como 1500+2300 en el mismo campo.'
   },
   {
     title: 'Funciona sin señal',
     description:
-      'Instalable como PWA en el celular. Si cargás un gasto sin conexión, se guarda en IndexedDB y se sincroniza solo al reconectar sin duplicados.'
+      'Agregala a la pantalla de inicio del celular como una app más. Si anotás un gasto en la ruta, en el avión o sin datos, queda guardado en tu teléfono y se sube solo apenas vuelve internet.'
   },
   {
-    title: 'Consolidaciones parciales y cierre',
+    title: 'Cortes intermedios y cierre',
     description:
-      'Cerrá tramos intermedios en la moneda que elijas, registrá pagos directos y confirmá transferencias de forma semi-optimista. Al cerrar el viaje queda en solo lectura con el grafo final.'
+      'Si el viaje es largo, pueden saldar cuentas a mitad de camino en la moneda que elijan. Quien paga avisa que transfirió y el otro confirma que le llegó. Cuando queda todo pago, el viaje se cierra con el resumen final.'
   },
   {
-    title: 'Perfiles de cobro privados',
+    title: 'Tu alias siempre a mano',
     description:
-      'Guardá perfiles de cobro con título, emoji y texto libre (alias, CBU o CVU) con botón de copiar. Solo se muestran a miembros activos que aceptaron la invitación.'
+      'Cargá una vez tu alias, CBU, CVU o cuenta del exterior y elegí cuál usar en cada viaje. Tus amigos lo copian con un toque al momento de transferir, y nadie lo ve hasta que aceptes entrar al grupo.'
   },
   {
-    title: 'Exportación privada y auditoría',
+    title: 'Resumen para el grupo',
     description:
-      'Descargá Excel de cuatro hojas, CSV, resumen en texto plano para WhatsApp o PDF privado. Cada viaje incluye un historial público de cambios.'
+      'Bajá el detalle del viaje en Excel o PDF, o copiá un resumen listo para mandar por WhatsApp. Además podés ver el promedio diario sin contar reservas previas y el historial de quién cargó o editó cada gasto.'
   }
 ];
 
@@ -52,50 +51,50 @@ const STEPS = [
   {
     title: 'Creá el viaje',
     description:
-      'Definí fechas, moneda de consolidación y categorías. Podés empezar a cargar reservas antes de salir.'
+      'Elegí fechas, en qué moneda van a ajustar cuentas y las categorías. Podés ir anotando vuelos y reservas antes de salir.'
   },
   {
-    title: 'Sumá al grupo',
+    title: 'Sumá a tus amigos',
     description:
-      'Invitá por correo, compartí un enlace con límite de usos opcional o agregá participantes sin cuenta.'
+      'Invitalos por correo, pasales un link por WhatsApp o anotalos por nombre aunque todavía no tengan cuenta.'
   },
   {
-    title: 'Seguí el neto y liquidá',
+    title: 'Anotá gastos y saldá',
     description:
-      'Los saldos muestran quién tiene el neto más bajo para ir compensando. Al final se calculan las transferencias mínimas.'
+      'La app te muestra quién viene pagando menos para ir emparejando en el viaje. Al final te dice exactamente quién le transfiere a quién.'
   }
 ];
 
 const FAQ = [
   {
     id: 'cuentas',
-    question: '¿Todos los participantes necesitan cuenta?',
+    question: '¿Todos mis amigos tienen que crearse una cuenta?',
     answer:
-      'No. Podés cargar gastos asignándolos a personas sin cuenta o a invitados pendientes por correo. Cuando les asignás una cuenta más adelante o aceptan la invitación, heredan sus gastos y saldos.'
+      'No hace falta. Podés sumar personas solo por nombre o invitarlas por correo y empezar a cargar gastos enseguida. Si se registran más adelante, sus gastos y saldos pasan automáticamente a su cuenta.'
   },
   {
     id: 'ars',
-    question: '¿Cómo se calcula la cotización del peso argentino?',
+    question: '¿Cómo funciona con el dólar en Argentina?',
     answer:
-      'Cada viaje elige qué cotización de DolarAPI usar (MEP por defecto, oficial, blue, tarjeta o cripto). También podés fijar una tasa manual por moneda o editarla en un gasto puntual.'
+      'En cada viaje elegís qué cotización usar cuando cargan gastos en otra moneda: dólar MEP (por defecto), oficial, blue, tarjeta o cripto. También podés cambiar el valor a mano en cualquier gasto si te cobraron otra cotización.'
   },
   {
     id: 'offline',
-    question: '¿Qué pasa si cargo un gasto sin internet?',
+    question: '¿Sirve si nos quedamos sin internet en el viaje?',
     answer:
-      'La PWA guarda el gasto en cola local en IndexedDB con un identificador único. Cuando vuelve la conexión lo envía una sola vez, evitando duplicados.'
+      'Sí. Podés cargar gastos sin señal y quedan guardados en tu celular. Apenas recuperás conexión se suben solos al viaje, sin duplicarse.'
   },
   {
     id: 'privacidad',
-    question: '¿Los datos del viaje son públicos?',
+    question: '¿Otras personas pueden ver los gastos de mi viaje?',
     answer:
-      'No. No existen enlaces públicos de resumen: solo miembros activos autenticados pueden ver gastos, saldos o descargar archivos.'
+      'No. Solo quienes fueron invitados y aceptaron entrar al viaje pueden ver los gastos, los saldos, los alias de cobro o descargar el resumen.'
   },
   {
     id: 'instalar',
-    question: '¿Cómo se instala en el celular?',
+    question: '¿Hay que bajar una app de la tienda?',
     answer:
-      'Abrí gastos.ezegatica.com desde Chrome o Safari y elegí "Agregar a la pantalla de inicio". Desde /app podés cargar un gasto en un viaje activo en un toque.'
+      'No hace falta. Abrís gastos.ezegatica.com desde Chrome o Safari, tocás "Agregar a la pantalla de inicio" y te queda lista en el menú del celular para cargar gastos en un toque.'
   }
 ];
 
@@ -174,9 +173,9 @@ export default async function LandingPage({
               Dividí los gastos del viaje sin planillas.
             </h1>
             <p className="max-w-lg text-base leading-relaxed text-muted-foreground">
-              Cargá gastos en distintas monedas incluso sin señal, seguí el neto
-              de cada persona en vivo y calculá las transferencias mínimas al
-              cerrar el viaje.
+              Anotá lo que paga cada uno en cualquier moneda, incluso sin señal.
+              Mirá quién viene gastando menos durante el viaje y, al terminar,
+              salden cuentas con la menor cantidad de transferencias.
             </p>
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button asChild size="lg" className="w-full sm:w-auto">
@@ -266,20 +265,10 @@ export default async function LandingPage({
 
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-muted-foreground sm:px-6">
-          <p className="tabular-nums">Gastos v{packageJson.version}</p>
-          <div className="flex items-center gap-4">
-            <a
-              href="https://github.com/ezegatica/gastos"
-              target="_blank"
-              rel="noreferrer"
-              className="transition-colors hover:text-foreground"
-            >
-              Código fuente
-            </a>
-            <Link href="/app" className="transition-colors hover:text-foreground">
-              Ir a la app
-            </Link>
-          </div>
+          <p>Gastos</p>
+          <Link href={ctaHref} className="transition-colors hover:text-foreground">
+            {ctaLabel}
+          </Link>
         </div>
       </footer>
     </div>
