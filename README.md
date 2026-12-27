@@ -2,29 +2,22 @@
 
 PWA mobile-first para repartir y simplificar gastos de viaje entre amigos.
 
-## Stack
+- **Producción:** https://gastos.ezegatica.com
+- **Preview (`dev`):** https://gastos.preview.ezegatica.com
 
-- **Frontend / Backend**: Next.js 16 (App Router) + React 19 + Tailwind CSS + shadcn/ui
-- **Base de datos**: PostgreSQL (Neon) + Prisma ORM
-- **Auth**: Gati SSO (`@gati/auth`)
-- **Correos**: API acotada `POST https://tuco.eze.net.ar/api/send` (keys con scope inmutable y hash SHA-256)
-- **Divisas**: DolarAPI (`ARS`, `USD`, `EUR`, `BRL`, `CLP`, `UYU`) + `fawazahmed0/currency-api` (fallback Frankfurter)
-- **Offline**: Service Worker + cola en IndexedDB con idempotencia por `(tripId, clientId)`
-- **Exportaciones**: Excel (`.xlsx`), CSV, texto plano para WhatsApp y PDF privado
+## Documentación
 
-## Variables de entorno
-
-Copiá `.env.example` a `.env.local` y completá los valores:
-
-- `DATABASE_URL` / `DIRECT_URL` (Postgres)
-- `NEXT_PUBLIC_SSO_URL`, `NEXT_PUBLIC_SSO_UI_URL`, `NEXT_PUBLIC_SSO_APP_NAME`, `NEXT_PUBLIC_SSO_ENV`
-- `NEXT_PUBLIC_APP_URL`
-- `MAILER_API_URL`, `MAILER_API_KEY`, `MAILER_ENV`
+- [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): stack, infraestructura, Neon, Gati SSO, Tuco Mailer, cola offline, permisos y rate-limiters.
+- [docs/FINANZAS_Y_FX.md](docs/FINANZAS_Y_FX.md): aritmética en centavos, 5 modos de división, simplificación de deudas, consolidación semi-optimista, DolarAPI/FX y exportaciones.
+- [docs/LANDING_Y_DISENO.md](docs/LANDING_Y_DISENO.md): paleta `palette.ase`, componentes shadcn/ui, `DatePicker` con i18n, `/unslop-ui --surface` y regla de mantenimiento de la landing.
+- [AGENTS.md](AGENTS.md): reglas obligatorias para contribuidores y agentes.
 
 ## Desarrollo
 
+Copiá `.env.example` a `.env.local` y completá las variables (`DATABASE_URL`, `DIRECT_URL`, `NEXT_PUBLIC_SSO_*`, `NEXT_PUBLIC_APP_URL`, `MAILER_*`).
+
 ```bash
-npm install
+npm install --legacy-peer-deps
 npx prisma generate
 npx prisma db push
 npm run dev
@@ -34,7 +27,7 @@ npm run dev
 
 ```bash
 npm test
-npm run typecheck
 npm run lint
+npm run typecheck
 npm run build
 ```
