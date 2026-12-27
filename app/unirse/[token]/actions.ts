@@ -19,7 +19,7 @@ export async function joinByLinkAction(
 ): Promise<ActionResult<{ tripId: string }>> {
   try {
     const user = await requireAuthUser();
-    if (!token || token.length < 8) {
+    if (!token || token.length < 8 || token.length > 256) {
       return { ok: false, error: 'Enlace de invitación inválido' };
     }
 

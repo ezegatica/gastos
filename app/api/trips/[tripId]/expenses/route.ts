@@ -56,7 +56,28 @@ export async function POST(
       );
     }
 
-    const body = await request.json().catch(() => null);
+    const contentLength = Number(request.headers.get('content-length') ?? 0);
+    if (Number.isFinite(contentLength) && contentLength > 262_144) {
+      return NextResponse.json(
+        { error: 'El payload excede el tamaño máximo permitido' },
+        { status: 413 }
+      );
+    }
+
+    const rawBody = await request.text().catch(() => '');
+    if (rawBody.length > 262_144) {
+      return NextResponse.json(
+        { error: 'El payload excede el tamaño máximo permitido' },
+        { status: 413 }
+      );
+    }
+
+    let body: unknown = null;
+    try {
+      body = rawBody ? JSON.parse(rawBody) : null;
+    } catch {
+      body = null;
+    }
     const parsed = expensePayloadSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(

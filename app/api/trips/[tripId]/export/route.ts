@@ -61,6 +61,7 @@ export async function GET(
         headers: {
           'Content-Type': 'text/csv; charset=utf-8',
           'Content-Disposition': `attachment; filename="${baseName}.csv"`,
+          'X-Content-Type-Options': 'nosniff',
           'Cache-Control': 'no-store'
         }
       });
@@ -73,6 +74,7 @@ export async function GET(
           'Content-Type':
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           'Content-Disposition': `attachment; filename="${baseName}.xlsx"`,
+          'X-Content-Type-Options': 'nosniff',
           'Cache-Control': 'no-store'
         }
       });
@@ -84,6 +86,7 @@ export async function GET(
         headers: {
           'Content-Type': 'text/plain; charset=utf-8',
           'Content-Disposition': `attachment; filename="${baseName}.txt"`,
+          'X-Content-Type-Options': 'nosniff',
           'Cache-Control': 'no-store'
         }
       });
@@ -95,6 +98,7 @@ export async function GET(
         headers: {
           'Content-Type': 'application/pdf',
           'Content-Disposition': `attachment; filename="${baseName}.pdf"`,
+          'X-Content-Type-Options': 'nosniff',
           'Cache-Control': 'no-store'
         }
       });

@@ -60,5 +60,10 @@ Documento técnico de referencia para `ezegatica/gastos`.
   - Máximo `20` destinatarios por request en `tuco.eze.net.ar` y body máximo de `16 KB`.
   - `title <= 120`, `location <= 120`, `notes <= 1000`, `categories <= 30`, `paymentProfiles <= 15`, `activeInviteLinks <= 10`.
 - **Rate limiters** (`lib/rate-limit.ts` + D1 en `mailer`):
-  - `gastos`: `invite` 30/min por IP, `fx` 60/min, `mutation` 120/min por usuario, `export` 30/min por usuario.
+  - `gastos`: `invite` 30/min por usuario en Server Actions de invitación (`inviteByEmailAction`, `resendInvitationAction`, `linkGhostMemberByEmailAction`), `fx` 60/min por IP, `mutation` 120/min por usuario (`POST /api/trips/[tripId]/expenses` y `createExpenseAction`), `export` 30/min por usuario.
   - `tuco.eze.net.ar`: 60 req/min y 1000 req/día por `source_app`.
+- **Hardening adicional**:
+  - Headers HTTP defensivos en `next.config.js` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `Strict-Transport-Security`), más `X-Content-Type-Options: nosniff` explícito en descargas de `/api/trips/[tripId]/export`.
+  - Validación estricta de `?next=` en `/auth/login` (rechaza `//`, `/\`, caracteres de control y orígenes externos).
+  - Neutralización de inyección de fórmulas en celdas de texto para exportaciones CSV y XLSX (`sanitizeSpreadsheetText` en `lib/export.ts`, preservando valores numéricos).
+  - Límite de payload de `256 KB` en `POST /api/trips/[tripId]/expenses`, validación de código de moneda y `encodeURIComponent` en consultas FX (`lib/fx.ts`), y cota máxima de longitud (`<= 256`) en tokens de invitación.

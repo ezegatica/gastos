@@ -28,6 +28,7 @@ import {
   requireTripOpen,
   resolveEffectivePaymentDetails
 } from '@/lib/permissions';
+import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import {
   allocateByWeights,
   computeBilateralEdges,
@@ -102,6 +103,17 @@ export async function createExpenseAction(
 ): Promise<ActionResult<{ expenseId: string; deduped: boolean }>> {
   try {
     const { user, trip } = await requireActiveMember(tripId);
+    const limit = checkRateLimit(
+      `mutation:${user.id}`,
+      RATE_LIMITS.mutation.max,
+      RATE_LIMITS.mutation.windowMs
+    );
+    if (!limit.allowed) {
+      return {
+        ok: false,
+        error: 'Demasiadas operaciones seguidas. Esperá un momento.'
+      };
+    }
     const parsed = expensePayloadSchema.safeParse(rawInput);
     if (!parsed.success) {
       return {
@@ -948,6 +960,18 @@ export async function inviteByEmailAction(
     const { user, trip } = await requireTripAdmin(tripId);
     requireTripOpen(trip);
 
+    const limit = checkRateLimit(
+      `invite:${user.id}`,
+      RATE_LIMITS.invite.max,
+      RATE_LIMITS.invite.windowMs
+    );
+    if (!limit.allowed) {
+      return {
+        ok: false,
+        error: 'Demasiadas invitaciones en poco tiempo. Esperá un momento.'
+      };
+    }
+
     const parsed = inviteByEmailSchema.safeParse(rawInput);
     if (!parsed.success) {
       return {
@@ -1128,6 +1152,18 @@ export async function linkGhostMemberByEmailAction(
   try {
     const { user, trip } = await requireTripAdmin(tripId);
     requireTripOpen(trip);
+
+    const limit = checkRateLimit(
+      `invite:${user.id}`,
+      RATE_LIMITS.invite.max,
+      RATE_LIMITS.invite.windowMs
+    );
+    if (!limit.allowed) {
+      return {
+        ok: false,
+        error: 'Demasiadas invitaciones en poco tiempo. Esperá un momento.'
+      };
+    }
 
     const parsed = linkGhostEmailSchema.safeParse(rawInput);
     if (!parsed.success) {
@@ -1409,6 +1445,18 @@ export async function resendInvitationAction(
   try {
     const { user, trip } = await requireTripAdmin(tripId);
     requireTripOpen(trip);
+
+    const limit = checkRateLimit(
+      `invite:${user.id}`,
+      RATE_LIMITS.invite.max,
+      RATE_LIMITS.invite.windowMs
+    );
+    if (!limit.allowed) {
+      return {
+        ok: false,
+        error: 'Demasiadas invitaciones en poco tiempo. Esperá un momento.'
+      };
+    }
 
     const inv = await prisma.tripInvitation.findFirst({
       where: { id: invitationId, tripId, status: 'PENDING' }
