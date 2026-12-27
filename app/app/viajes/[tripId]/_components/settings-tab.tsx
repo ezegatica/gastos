@@ -283,7 +283,11 @@ export function SettingsTab({ trip }: { trip: TripDetailDTO }) {
         toast.error(res.error);
         return;
       }
-      toast.success('Invitación enviada');
+      if (res.data.emailSent) {
+        toast.success('Invitación enviada por mail');
+      } else {
+        toast.warning('Invitación creada, pero falló el envío del mail');
+      }
       setInviteEmail('');
       router.refresh();
     });
@@ -789,7 +793,12 @@ export function SettingsTab({ trip }: { trip: TripDetailDTO }) {
                                 inv.id
                               );
                               if (!res.ok) toast.error(res.error);
-                              else toast.success('Reenviada');
+                              else if (res.data.emailSent)
+                                toast.success('Invitación reenviada por mail');
+                              else
+                                toast.warning(
+                                  'Se renovó la invitación, pero falló el envío del mail'
+                                );
                             })
                           }
                         >

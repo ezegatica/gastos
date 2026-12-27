@@ -64,11 +64,11 @@ export function InvitePeopleDialog({
         toast.error(res.error);
         return;
       }
-      toast.success(
-        res.data.emailSent
-          ? 'Invitación enviada por mail'
-          : 'Invitación creada'
-      );
+      if (res.data.emailSent) {
+        toast.success('Invitación enviada por mail');
+      } else {
+        toast.warning('Invitación creada, pero falló el envío del mail');
+      }
       setEmail('');
       setInviteName('');
       router.refresh();
