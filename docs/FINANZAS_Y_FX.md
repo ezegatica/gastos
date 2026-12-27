@@ -60,6 +60,10 @@ Para miembros `GHOST` (sin cuenta), el `ADMIN` del viaje puede marcar o confirma
 
 Evaluador recursivo seguro sin `eval` ni `new Function`. Soporta `+`, `-`, `*`, `/`, paréntesis, operadores unarios y separadores `,`/`.` (máximo 100 caracteres, rechaza división por cero, `NaN`, no finitos y negativos).
 
+## Resumen y gastos pre-viaje
+
+En la pestaña `Resumen`, los gastos marcados como pre-viaje (`occurredAt < startDate`) se **excluyen por defecto** del total activo, los promedios diarios (`grupo` y `persona`), la barra de presupuesto y los gráficos para que hospedajes y pasajes no distorsionen el gasto diario del viaje. Cuando existen gastos pre-viaje, se muestra un selector **`En viaje` / `Todo`** para incluirlos en un toque (los saldos netos y transferencias siempre incluyen todos los gastos).
+
 ## Exportaciones privadas (`lib/export.ts`)
 
 Disponibles solo para miembros `ACTIVE` en `GET /api/trips/[tripId]/export?format=csv|xlsx|txt|pdf`:

@@ -33,6 +33,7 @@ import { formatDateShort, formatMoney } from '@/lib/utils';
 const CHART_PALETTE = ['#4B5842', '#8FB339', '#6E7F5B', '#B7CE63', '#7D8478', '#46727A'];
 
 export function SummaryTab({ trip }: { trip: TripDetailDTO }) {
+  const [includePreTrip, setIncludePreTrip] = useState(false);
   const [convAmount, setConvAmount] = useState('100');
   const [convFrom, setConvFrom] = useState(
     trip.allowedCurrencies.find((c) => c !== trip.baseCurrency) ?? trip.baseCurrency
@@ -43,6 +44,38 @@ export function SummaryTab({ trip }: { trip: TripDetailDTO }) {
   const [plainText, setPlainText] = useState('');
   const [loadingText, setLoadingText] = useState(false);
 
+  const { preTripExpenses, inTripExpenses, preTripTotalBase } = useMemo(() => {
+    const pre: TripDetailDTO['expenses'] = [];
+    const inT: TripDetailDTO['expenses'] = [];
+    let preTotal = 0;
+    for (const exp of trip.expenses) {
+      if (exp.isPreTrip) {
+        pre.push(exp);
+        preTotal += exp.baseAmount;
+      } else {
+        inT.push(exp);
+      }
+    }
+    return {
+      preTripExpenses: pre,
+      inTripExpenses: inT,
+      preTripTotalBase: Math.round(preTotal * 100) / 100
+    };
+  }, [trip.expenses]);
+
+  const hasPreTrip = preTripExpenses.length > 0;
+  const activeExpenses =
+    !hasPreTrip || includePreTrip ? trip.expenses : inTripExpenses;
+
+  const activeTotalBase = useMemo(() => {
+    if (!hasPreTrip || includePreTrip) return trip.totalSpentBase;
+    return (
+      Math.round(
+        activeExpenses.reduce((sum, exp) => sum + exp.baseAmount, 0) * 100
+      ) / 100
+    );
+  }, [hasPreTrip, includePreTrip, trip.totalSpentBase, activeExpenses]);
+
   const dayCount = useMemo(() => {
     const start = new Date(`${trip.startDate}T00:00:00Z`).getTime();
     const end = new Date(`${trip.endDate}T00:00:00Z`).getTime();
@@ -51,19 +84,19 @@ export function SummaryTab({ trip }: { trip: TripDetailDTO }) {
   }, [trip.startDate, trip.endDate]);
 
   const memberCount = Math.max(1, trip.members.length);
-  const dailyGroup = trip.totalSpentBase / dayCount;
+  const dailyGroup = activeTotalBase / dayCount;
   const dailyPerPerson = dailyGroup / memberCount;
   const totalBudget = trip.budgetPerPerson
     ? trip.budgetPerPerson * memberCount
     : null;
   const budgetPct = totalBudget
-    ? Math.min(100, (trip.totalSpentBase / totalBudget) * 100)
+    ? Math.min(100, (activeTotalBase / totalBudget) * 100)
     : 0;
 
   // By category
   const byCategory = useMemo(() => {
     const map = new Map<string, { name: string; total: number; color: string }>();
-    for (const exp of trip.expenses) {
+    for (const exp of activeExpenses) {
       const key = exp.categoryId ?? 'none';
       const existing = map.get(key);
       if (existing) {
@@ -79,12 +112,12 @@ export function SummaryTab({ trip }: { trip: TripDetailDTO }) {
     return Array.from(map.values())
       .map((item) => ({ ...item, total: Math.round(item.total * 100) / 100 }))
       .sort((a, b) => b.total - a.total);
-  }, [trip.expenses]);
+  }, [activeExpenses]);
 
   // Daily evolution
   const byDay = useMemo(() => {
     const map = new Map<string, number>();
-    for (const exp of trip.expenses) {
+    for (const exp of activeExpenses) {
       const day = exp.occurredAt.slice(0, 10);
       map.set(day, (map.get(day) ?? 0) + exp.baseAmount);
     }
@@ -95,18 +128,34 @@ export function SummaryTab({ trip }: { trip: TripDetailDTO }) {
         label: formatDateShort(date),
         total: Math.round(total * 100) / 100
       }));
-  }, [trip.expenses]);
+  }, [activeExpenses]);
 
   // Paid vs consumed
-  const paidVsConsumed = useMemo(
-    () =>
-      trip.totalNets.map((m) => ({
+  const paidVsConsumed = useMemo(() => {
+    if (!hasPreTrip || includePreTrip) {
+      return trip.totalNets.map((m) => ({
         name: m.displayName.split(' ')[0],
         pagado: Math.round(m.paidBase * 100) / 100,
         consumido: Math.round(m.consumedBase * 100) / 100
-      })),
-    [trip.totalNets]
-  );
+      }));
+    }
+
+    const paid = new Map<string, number>();
+    const consumed = new Map<string, number>();
+    for (const exp of activeExpenses) {
+      for (const p of exp.payers) {
+        paid.set(p.memberId, (paid.get(p.memberId) ?? 0) + p.baseAmount);
+      }
+      for (const s of exp.splits) {
+        consumed.set(s.memberId, (consumed.get(s.memberId) ?? 0) + s.baseAmount);
+      }
+    }
+    return trip.members.map((m) => ({
+      name: m.displayName.split(' ')[0],
+      pagado: Math.round((paid.get(m.id) ?? 0) * 100) / 100,
+      consumido: Math.round((consumed.get(m.id) ?? 0) * 100) / 100
+    }));
+  }, [hasPreTrip, includePreTrip, trip.totalNets, trip.members, activeExpenses]);
 
   // Known FX rates to base (from fixedFxRates or latest expense)
   const fxToBase = useMemo(() => {
@@ -161,13 +210,50 @@ export function SummaryTab({ trip }: { trip: TripDetailDTO }) {
 
   return (
     <div className="space-y-6">
+      {hasPreTrip && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex rounded-lg bg-secondary p-1">
+            <button
+              type="button"
+              onClick={() => setIncludePreTrip(false)}
+              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                !includePreTrip
+                  ? 'bg-card text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              En viaje
+            </button>
+            <button
+              type="button"
+              onClick={() => setIncludePreTrip(true)}
+              className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                includePreTrip
+                  ? 'bg-card text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Todo
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground tabular-nums">
+            Pre-viaje: {formatMoney(preTripTotalBase, trip.baseCurrency)}
+          </p>
+        </div>
+      )}
+
       {/* KPIs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card className="p-4">
           <p className="text-xs text-muted-foreground">Total gastado</p>
           <p className="mt-1 text-xl font-semibold tabular-nums">
-            {formatMoney(trip.totalSpentBase, trip.baseCurrency)}
+            {formatMoney(activeTotalBase, trip.baseCurrency)}
           </p>
+          {hasPreTrip && !includePreTrip && (
+            <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+              Con pre-viaje: {formatMoney(trip.totalSpentBase, trip.baseCurrency)}
+            </p>
+          )}
         </Card>
         <Card className="p-4">
           <p className="text-xs text-muted-foreground">Promedio diario grupo</p>
@@ -189,14 +275,14 @@ export function SummaryTab({ trip }: { trip: TripDetailDTO }) {
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium">Presupuesto</span>
             <span className="tabular-nums text-muted-foreground">
-              {formatMoney(trip.totalSpentBase, trip.baseCurrency, { decimals: 0 })} /{' '}
+              {formatMoney(activeTotalBase, trip.baseCurrency, { decimals: 0 })} /{' '}
               {formatMoney(totalBudget, trip.baseCurrency, { decimals: 0 })}
             </span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
             <div
               className={`h-full rounded-full transition-colors ${
-                trip.totalSpentBase > totalBudget ? 'bg-negative' : 'bg-primary'
+                activeTotalBase > totalBudget ? 'bg-negative' : 'bg-primary'
               }`}
               style={{ width: `${budgetPct}%` }}
             />
