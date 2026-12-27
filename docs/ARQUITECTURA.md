@@ -50,6 +50,7 @@ Documento técnico de referencia para `ezegatica/gastos`.
 - **Emails de invitación**: visibles solo para `ADMIN` o el propio usuario.
 - **Previews de invitación/link** (`/invitar/[token]`, `/unirse/[token]`): devuelven únicamente `tripName`, fechas, `inviterName` y cantidad de miembros activos. Nunca exponen gastos, saldos, correos ni datos de cobro.
 - **Validación de email en invitación por correo**: aceptar exige coincidencia exacta entre el email de la sesión SSO y el email invitado.
+- **Vinculación de participantes sin cuenta (`GHOST`)**: el administrador puede vincular un miembro `GHOST` a un correo (envía invitación y al aceptar convierte ese mismo `TripMember` a `ACTIVE`, heredando gastos y saldos) o fusionarlo con un miembro `ACTIVE` existente (reasignando pagadores, splits y transferencias). Si se revoca o rechaza una invitación cuyo `PENDING_INVITE` ya tenía movimientos, vuelve a `GHOST` para poder reasignarlo luego.
 - **Permisos por rol**:
   - `ADMIN`: edita configuración, categorías, tasas fijas, invitados, links, miembros sin cuenta, consolidaciones y cierre final. Puede editar/borrar cualquier gasto.
   - `MEMBER`: lee configuración, carga gastos, duplica gastos y edita/borra los suyos.

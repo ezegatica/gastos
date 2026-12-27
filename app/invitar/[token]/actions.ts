@@ -219,6 +219,11 @@ export async function declineInvitationAction(
           await tx.tripMember.deleteMany({
             where: { id: invite.memberId, status: 'PENDING_INVITE' }
           });
+        } else {
+          await tx.tripMember.updateMany({
+            where: { id: invite.memberId, status: 'PENDING_INVITE' },
+            data: { status: 'GHOST', invitedEmail: null }
+          });
         }
       }
     });

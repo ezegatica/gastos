@@ -71,7 +71,7 @@ const FAQ = [
     id: 'cuentas',
     question: '¿Todos los participantes necesitan cuenta?',
     answer:
-      'No. Podés cargar gastos asignándolos a personas sin cuenta o a invitados pendientes por correo. Cuando aceptan la invitación, heredan sus gastos y saldos.'
+      'No. Podés cargar gastos asignándolos a personas sin cuenta o a invitados pendientes por correo. Cuando les asignás una cuenta más adelante o aceptan la invitación, heredan sus gastos y saldos.'
   },
   {
     id: 'ars',

@@ -21,6 +21,8 @@ import {
   createInviteLinkAction,
   deleteInviteLinkAction,
   inviteByEmailAction,
+  linkGhostMemberByEmailAction,
+  mergeGhostIntoActiveMemberAction,
   recalculateOpenFxAction,
   removeMemberAction,
   resendInvitationAction,
@@ -105,6 +107,60 @@ export function SettingsTab({ trip }: { trip: TripDetailDTO }) {
   const [ghostName, setGhostName] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [linkMaxUses, setLinkMaxUses] = useState('');
+  const [linkingGhost, setLinkingGhost] = useState<{
+    id: string;
+    displayName: string;
+  } | null>(null);
+  const [linkEmail, setLinkEmail] = useState('');
+  const [mergeTargetId, setMergeTargetId] = useState('');
+
+  const activeMembersForMerge = trip.members.filter((m) => m.status === 'ACTIVE');
+
+  const openLinkGhost = (member: { id: string; displayName: string }) => {
+    setLinkingGhost(member);
+    setLinkEmail('');
+    setMergeTargetId(activeMembersForMerge[0]?.id ?? '');
+  };
+
+  const handleLinkGhostByEmail = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!linkingGhost || !linkEmail.trim()) return;
+    startTransition(async () => {
+      const res = await linkGhostMemberByEmailAction(trip.id, linkingGhost.id, {
+        email: linkEmail.trim()
+      });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      if (res.data.emailSent) {
+        toast.success('Invitación enviada por mail');
+      } else {
+        toast.warning('Invitación creada, pero falló el envío del mail');
+      }
+      setLinkingGhost(null);
+      setLinkEmail('');
+      router.refresh();
+    });
+  };
+
+  const handleMergeGhost = () => {
+    if (!linkingGhost || !mergeTargetId) return;
+    startTransition(async () => {
+      const res = await mergeGhostIntoActiveMemberAction(
+        trip.id,
+        linkingGhost.id,
+        mergeTargetId
+      );
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success('Gastos transferidos correctamente');
+      setLinkingGhost(null);
+      router.refresh();
+    });
+  };
 
   // Close trip modal
   const [closeOpen, setCloseOpen] = useState(false);
@@ -715,17 +771,33 @@ export function SettingsTab({ trip }: { trip: TripDetailDTO }) {
               </div>
 
               {canEditTrip && m.id !== trip.myMemberId && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-muted-foreground hover:text-negative"
-                  onClick={() => handleRemoveMember(m.id)}
-                  disabled={isPending}
-                  aria-label={`Quitar a ${m.displayName}`}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                <div className="flex shrink-0 items-center gap-1">
+                  {m.status === 'GHOST' && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      onClick={() =>
+                        openLinkGhost({ id: m.id, displayName: m.displayName })
+                      }
+                      disabled={isPending}
+                    >
+                      Vincular
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-muted-foreground hover:text-negative"
+                    onClick={() => handleRemoveMember(m.id)}
+                    disabled={isPending}
+                    aria-label={`Quitar a ${m.displayName}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               )}
             </div>
           ))}
@@ -1016,6 +1088,94 @@ export function SettingsTab({ trip }: { trip: TripDetailDTO }) {
               onClick={handleCloseTrip}
             >
               {isPending ? 'Cerrando...' : 'Cerrar definitivamente'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Link ghost participant dialog */}
+      <Dialog
+        open={Boolean(linkingGhost)}
+        onOpenChange={(open) => {
+          if (!open) setLinkingGhost(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              Vincular a {linkingGhost?.displayName}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-5">
+            <form onSubmit={handleLinkGhostByEmail} className="space-y-2">
+              <Label htmlFor="link-ghost-email" className="text-xs">
+                Invitar por email
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  id="link-ghost-email"
+                  type="email"
+                  value={linkEmail}
+                  onChange={(e) => setLinkEmail(e.target.value)}
+                  placeholder="amigo@ejemplo.com"
+                  disabled={isPending}
+                  required
+                />
+                <Button
+                  type="submit"
+                  disabled={isPending || !linkEmail.trim()}
+                >
+                  Enviar invitación
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Al aceptar la invitación, hereda todos sus gastos y saldos.
+              </p>
+            </form>
+
+            {activeMembersForMerge.length > 0 && (
+              <div className="space-y-2 border-t border-border pt-4">
+                <Label htmlFor="merge-target-select" className="text-xs">
+                  Vincular con miembro activo
+                </Label>
+                <div className="flex gap-2">
+                  <select
+                    id="merge-target-select"
+                    value={mergeTargetId}
+                    onChange={(e) => setMergeTargetId(e.target.value)}
+                    disabled={isPending}
+                    className="flex h-10 flex-1 rounded-lg border border-input bg-card px-3 text-sm"
+                  >
+                    {activeMembersForMerge.map((am) => (
+                      <option key={am.id} value={am.id}>
+                        {am.displayName}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={isPending || !mergeTargetId}
+                    onClick={handleMergeGhost}
+                  >
+                    Transferir gastos
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Reasigna todos los gastos y transferencias al miembro elegido.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setLinkingGhost(null)}
+            >
+              Cancelar
             </Button>
           </DialogFooter>
         </DialogContent>
