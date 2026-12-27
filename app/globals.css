@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Paleta orgánica derivada de palette.ase (#DADDD8, #C7D59F, #B7CE63, #8FB339, #4B5842) */
+    --background: 96 10% 96%;
+    --foreground: 100 14% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 100 14% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 100 14% 12%;
+    --primary: 95 14% 30%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 96 11% 92%;
+    --secondary-foreground: 100 14% 14%;
+    --muted: 96 10% 93%;
+    --muted-foreground: 98 11% 34%;
+    --accent: 76 42% 87%;
+    --accent-foreground: 95 16% 18%;
+    --destructive: 7 57% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --positive: 82 67% 26%;
+    --positive-foreground: 0 0% 100%;
+    --negative: 7 57% 46%;
+    --negative-foreground: 0 0% 100%;
+    --border: 96 10% 84%;
+    --input: 96 10% 82%;
+    --ring: 95 14% 30%;
+    --radius: 0.625rem;
+  }
+
+  .dark {
+    --background: 108 13% 8%;
+    --foreground: 96 14% 95%;
+    --card: 105 14% 11%;
+    --card-foreground: 96 14% 95%;
+    --popover: 105 14% 11%;
+    --popover-foreground: 96 14% 95%;
+    --primary: 73 52% 60%;
+    --primary-foreground: 100 20% 9%;
+    --secondary: 102 14% 15%;
+    --secondary-foreground: 96 14% 92%;
+    --muted: 102 12% 14%;
+    --muted-foreground: 98 8% 62%;
+    --accent: 98 18% 17%;
+    --accent-foreground: 73 52% 75%;
+    --destructive: 7 69% 66%;
+    --destructive-foreground: 100 20% 9%;
+    --positive: 73 52% 60%;
+    --positive-foreground: 100 20% 9%;
+    --negative: 7 69% 66%;
+    --negative-foreground: 100 20% 9%;
+    --border: 102 14% 19%;
+    --input: 102 14% 21%;
+    --ring: 73 52% 60%;
+    --radius: 0.625rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-pb {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.safe-pt {
+  padding-top: env(safe-area-inset-top);
+}

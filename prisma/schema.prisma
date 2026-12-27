@@ -1,0 +1,373 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum TripStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum MemberRole {
+  ADMIN
+  MEMBER
+}
+
+enum MemberStatus {
+  ACTIVE
+  PENDING_INVITE
+  GHOST
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  REVOKED
+  EXPIRED
+}
+
+enum SplitType {
+  EQUAL
+  EXACT
+  PERCENT
+  SHARES
+  FULL_FOR_OTHER
+}
+
+enum FxSource {
+  API
+  MANUAL
+  FIXED
+  IDENTITY
+}
+
+enum SettlementType {
+  PARTIAL
+  FINAL
+}
+
+enum SettlementStatus {
+  OPEN
+  COMPLETED
+}
+
+enum TransferStatus {
+  PENDING
+  MARKED_PAID_BY_DEBTOR
+  CONFIRMED
+}
+
+model User {
+  id          String   @id
+  email       String   @unique
+  displayName String?  @db.VarChar(120)
+  avatarType  String?  @db.VarChar(32)
+  avatarValue String?  @db.VarChar(255)
+  avatarUrl   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  paymentProfiles PaymentProfile[]
+  memberships     TripMember[]
+  createdTrips    Trip[]           @relation("TripCreator")
+  closedTrips     Trip[]           @relation("TripCloser")
+  createdExpenses Expense[]        @relation("ExpenseCreator")
+  updatedExpenses Expense[]        @relation("ExpenseUpdater")
+  invitationsSent TripInvitation[] @relation("InvitationSender")
+  inviteLinks     TripInviteLink[] @relation("InviteLinkCreator")
+  settlements     Settlement[]     @relation("SettlementCreator")
+  markedTransfers SettlementTransfer[] @relation("TransferMarkedBy")
+  confirmedTransfers SettlementTransfer[] @relation("TransferConfirmedBy")
+  auditLogs       TripAuditLog[]
+}
+
+model PaymentProfile {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String   @db.VarChar(60)
+  emoji     String   @default("🏦") @db.VarChar(16)
+  details   String   @db.VarChar(1000)
+  isDefault Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  memberships TripMember[]
+
+  @@index([userId, sortOrder])
+}
+
+model Trip {
+  id                     String     @id @default(cuid())
+  name                   String     @db.VarChar(100)
+  startDate              DateTime   @db.Date
+  endDate                DateTime   @db.Date
+  baseCurrency           String     @default("ARS") @db.VarChar(8)
+  allowedCurrencies      String[]   @default(["ARS"])
+  arsRateSource          String     @default("bolsa") @db.VarChar(24)
+  fixedFxRates           Json?
+  requireReceiverConfirm Boolean    @default(true)
+  budgetPerPerson        Decimal?   @db.Decimal(18, 2)
+  status                 TripStatus @default(ACTIVE)
+  closedAt               DateTime?
+  closedById             String?
+  createdById            String
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
+
+  createdBy   User                 @relation("TripCreator", fields: [createdById], references: [id])
+  closedBy    User?                @relation("TripCloser", fields: [closedById], references: [id])
+  members     TripMember[]
+  invitations TripInvitation[]
+  inviteLinks TripInviteLink[]
+  categories  TripCategory[]
+  expenses    Expense[]
+  settlements Settlement[]
+  transfers   SettlementTransfer[]
+  auditLogs   TripAuditLog[]
+
+  @@index([status, startDate])
+  @@index([createdById])
+}
+
+model TripMember {
+  id                   String       @id @default(cuid())
+  tripId               String
+  userId               String?
+  invitedEmail         String?      @db.VarChar(255)
+  displayName          String       @db.VarChar(80)
+  role                 MemberRole   @default(MEMBER)
+  status               MemberStatus @default(ACTIVE)
+  paymentProfileId     String?
+  customPaymentDetails String?      @db.VarChar(1000)
+  homeSortOrder        Int?
+  joinedAt             DateTime?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  trip           Trip            @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  paymentProfile PaymentProfile? @relation(fields: [paymentProfileId], references: [id], onDelete: SetNull)
+
+  invitations       TripInvitation[]
+  expensePayments   ExpensePayer[]
+  expenseSplits     ExpenseSplit[]
+  outgoingTransfers SettlementTransfer[] @relation("TransferFrom")
+  incomingTransfers SettlementTransfer[] @relation("TransferTo")
+
+  @@unique([tripId, userId])
+  @@index([tripId, status])
+  @@index([userId, status])
+  @@index([tripId, invitedEmail])
+}
+
+model TripInvitation {
+  id           String           @id @default(cuid())
+  tripId       String
+  memberId     String?
+  email        String           @db.VarChar(255)
+  tokenHash    String           @unique @db.VarChar(64)
+  status       InvitationStatus @default(PENDING)
+  invitedById  String
+  expiresAt    DateTime
+  respondedAt  DateTime?
+  createdAt    DateTime         @default(now())
+
+  trip      Trip        @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  member    TripMember? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  invitedBy User        @relation("InvitationSender", fields: [invitedById], references: [id])
+
+  @@index([tripId, status])
+  @@index([email, status])
+}
+
+model TripInviteLink {
+  id          String    @id @default(cuid())
+  tripId      String
+  token       String    @unique @db.VarChar(48)
+  maxUses     Int?
+  usesCount   Int       @default(0)
+  isActive    Boolean   @default(true)
+  createdById String
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  trip      Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdBy User @relation("InviteLinkCreator", fields: [createdById], references: [id])
+
+  @@index([tripId, isActive])
+}
+
+model TripCategory {
+  id         String   @id @default(cuid())
+  tripId     String
+  name       String   @db.VarChar(40)
+  icon       String   @default("tag") @db.VarChar(32)
+  color      String   @default("#4B5842") @db.VarChar(16)
+  sortOrder  Int      @default(0)
+  isArchived Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  trip     Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  expenses Expense[]
+
+  @@unique([tripId, name])
+  @@index([tripId, isArchived, sortOrder])
+}
+
+model Expense {
+  id           String    @id @default(cuid())
+  tripId       String
+  clientId     String?   @db.VarChar(64)
+  settlementId String?
+  title        String?   @db.VarChar(120)
+  categoryId   String?
+  location     String?   @db.VarChar(120)
+  notes        String?   @db.VarChar(1000)
+  amount       Decimal   @db.Decimal(18, 2)
+  currency     String    @db.VarChar(8)
+  fxRateToBase Decimal   @db.Decimal(18, 8)
+  baseAmount   Decimal   @db.Decimal(18, 2)
+  fxSource     FxSource  @default(API)
+  splitType    SplitType @default(EQUAL)
+  occurredAt   DateTime  @default(now())
+  createdById  String
+  updatedById  String?
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  trip       Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  settlement Settlement?   @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+  category   TripCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdBy  User          @relation("ExpenseCreator", fields: [createdById], references: [id])
+  updatedBy  User?         @relation("ExpenseUpdater", fields: [updatedById], references: [id])
+  payers     ExpensePayer[]
+  splits     ExpenseSplit[]
+
+  @@unique([tripId, clientId])
+  @@index([tripId, deletedAt, occurredAt])
+  @@index([tripId, settlementId, deletedAt])
+  @@index([categoryId])
+}
+
+model ExpensePayer {
+  id         String  @id @default(cuid())
+  expenseId  String
+  memberId   String
+  amount     Decimal @db.Decimal(18, 2)
+  baseAmount Decimal @db.Decimal(18, 2)
+
+  expense Expense    @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  member  TripMember @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([expenseId, memberId])
+  @@index([memberId])
+}
+
+model ExpenseSplit {
+  id         String   @id @default(cuid())
+  expenseId  String
+  memberId   String
+  amount     Decimal  @db.Decimal(18, 2)
+  baseAmount Decimal  @db.Decimal(18, 2)
+  percentage Decimal? @db.Decimal(7, 4)
+  shares     Decimal? @db.Decimal(10, 4)
+
+  expense Expense    @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  member  TripMember @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([expenseId, memberId])
+  @@index([memberId])
+}
+
+model Settlement {
+  id             String           @id @default(cuid())
+  tripId         String
+  sequenceNumber Int
+  label          String           @db.VarChar(80)
+  type           SettlementType   @default(PARTIAL)
+  currency       String           @db.VarChar(8)
+  fxRateFromBase Decimal          @db.Decimal(18, 8)
+  fxSource       FxSource         @default(API)
+  status         SettlementStatus @default(OPEN)
+  snapshotJson   Json
+  createdById    String
+  completedAt    DateTime?
+  createdAt      DateTime         @default(now())
+
+  trip      Trip                 @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  createdBy User                 @relation("SettlementCreator", fields: [createdById], references: [id])
+  expenses  Expense[]
+  transfers SettlementTransfer[]
+
+  @@unique([tripId, sequenceNumber])
+  @@index([tripId, status])
+}
+
+model SettlementTransfer {
+  id              String         @id @default(cuid())
+  tripId          String
+  settlementId    String?
+  fromMemberId    String
+  toMemberId      String
+  amount          Decimal        @db.Decimal(18, 2)
+  currency        String         @db.VarChar(8)
+  baseAmount      Decimal        @db.Decimal(18, 2)
+  status          TransferStatus @default(PENDING)
+  notes           String?        @db.VarChar(240)
+  markedPaidAt    DateTime?
+  markedPaidById  String?
+  confirmedAt     DateTime?
+  confirmedById   String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  trip         Trip        @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  settlement   Settlement? @relation(fields: [settlementId], references: [id], onDelete: Cascade)
+  fromMember   TripMember  @relation("TransferFrom", fields: [fromMemberId], references: [id], onDelete: Restrict)
+  toMember     TripMember  @relation("TransferTo", fields: [toMemberId], references: [id], onDelete: Restrict)
+  markedPaidBy User?       @relation("TransferMarkedBy", fields: [markedPaidById], references: [id])
+  confirmedBy  User?       @relation("TransferConfirmedBy", fields: [confirmedById], references: [id])
+
+  @@index([tripId, status])
+  @@index([settlementId])
+  @@index([fromMemberId])
+  @@index([toMemberId])
+}
+
+model FxRateCache {
+  id           String   @id @default(cuid())
+  dateKey      String   @db.VarChar(16)
+  provider     String   @db.VarChar(32)
+  baseCurrency String   @db.VarChar(8)
+  ratesJson    Json
+  fetchedAt    DateTime @default(now())
+
+  @@unique([dateKey, provider, baseCurrency])
+}
+
+model TripAuditLog {
+  id          String   @id @default(cuid())
+  tripId      String
+  actorUserId String
+  actorName   String   @db.VarChar(120)
+  action      String   @db.VarChar(64)
+  entityType  String   @db.VarChar(32)
+  entityId    String?  @db.VarChar(64)
+  summary     String   @db.VarChar(280)
+  diffJson    Json?
+  createdAt   DateTime @default(now())
+
+  trip  Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  actor User @relation(fields: [actorUserId], references: [id])
+
+  @@index([tripId, createdAt])
+}
