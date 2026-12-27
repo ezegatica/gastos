@@ -4,16 +4,20 @@ import autoTable from 'jspdf-autotable';
 import { formatDateShort, formatDateTimeAR, formatMoney } from './utils';
 import type { TripDetailDTO } from './types';
 
-function escapeCsvCell(value: string | number | boolean | null | undefined): string {
+/**
+ * Neutralizes spreadsheet formula injection on user-supplied text cells
+ * (leading =, +, -, @, tab, or CR) while leaving numeric values untouched.
+ */
+export function sanitizeSpreadsheetText(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
+export function escapeCsvCell(value: string | number | boolean | null | undefined): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'number') return String(value);
   if (typeof value === 'boolean') return value ? 'Sí' : 'No';
 
-  let str = String(value);
-  // Prevent CSV formula injection on text fields
-  if (/^[=+\-@\t\r]/.test(str)) {
-    str = `'${str}`;
-  }
+  const str = sanitizeSpreadsheetText(String(value));
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -153,17 +157,21 @@ export async function generateTripXlsx(detail: TripDetailDTO): Promise<Buffer> {
       occurredAt: e.occurredAt.slice(0, 10),
       createdAt: formatDateTimeAR(e.createdAt),
       isPreTrip: e.isPreTrip ? 'Sí' : 'No',
-      title: e.title ?? '',
-      category: e.categoryName ?? 'Sin categoría',
-      payers: e.payers.map((p) => `${p.displayName} (${p.amount})`).join('; '),
+      title: sanitizeSpreadsheetText(e.title ?? ''),
+      category: sanitizeSpreadsheetText(e.categoryName ?? 'Sin categoría'),
+      payers: sanitizeSpreadsheetText(
+        e.payers.map((p) => `${p.displayName} (${p.amount})`).join('; ')
+      ),
       amount: e.amount,
-      currency: e.currency,
+      currency: sanitizeSpreadsheetText(e.currency),
       fxRate: e.fxRateToBase,
       baseAmount: e.baseAmount,
       splitType: SPLIT_TYPE_LABELS[e.splitType] ?? e.splitType,
-      location: e.location ?? '',
-      notes: e.notes ?? '',
-      settlement: e.settlementId ? (settlementLabels.get(e.settlementId) ?? 'Tramo') : 'Abierto'
+      location: sanitizeSpreadsheetText(e.location ?? ''),
+      notes: sanitizeSpreadsheetText(e.notes ?? ''),
+      settlement: sanitizeSpreadsheetText(
+        e.settlementId ? (settlementLabels.get(e.settlementId) ?? 'Tramo') : 'Abierto'
+      )
     });
   }
   styleHeader(wsGastos);
@@ -181,7 +189,7 @@ export async function generateTripXlsx(detail: TripDetailDTO): Promise<Buffer> {
   ];
   for (const n of detail.totalNets) {
     wsNetos.addRow({
-      name: n.displayName,
+      name: sanitizeSpreadsheetText(n.displayName),
       status: n.status === 'ACTIVE' ? 'Activo' : n.status === 'GHOST' ? 'Invitado' : 'Pendiente',
       paid: n.paidBase,
       consumed: n.consumedBase,
@@ -207,26 +215,26 @@ export async function generateTripXlsx(detail: TripDetailDTO): Promise<Buffer> {
   for (const t of detail.directTransfers) {
     wsTransfers.addRow({
       label: 'Pago directo',
-      from: t.fromName,
-      to: t.toName,
+      from: sanitizeSpreadsheetText(t.fromName),
+      to: sanitizeSpreadsheetText(t.toName),
       amount: t.amount,
-      currency: t.currency,
+      currency: sanitizeSpreadsheetText(t.currency),
       baseAmount: t.baseAmount,
       status: TRANSFER_STATUS_LABELS[t.status] ?? t.status,
-      notes: t.notes ?? ''
+      notes: sanitizeSpreadsheetText(t.notes ?? '')
     });
   }
   for (const s of detail.settlements) {
     for (const t of s.transfers) {
       wsTransfers.addRow({
-        label: s.label,
-        from: t.fromName,
-        to: t.toName,
+        label: sanitizeSpreadsheetText(s.label),
+        from: sanitizeSpreadsheetText(t.fromName),
+        to: sanitizeSpreadsheetText(t.toName),
         amount: t.amount,
-        currency: t.currency,
+        currency: sanitizeSpreadsheetText(t.currency),
         baseAmount: t.baseAmount,
         status: TRANSFER_STATUS_LABELS[t.status] ?? t.status,
-        notes: t.notes ?? ''
+        notes: sanitizeSpreadsheetText(t.notes ?? '')
       });
     }
   }
@@ -244,7 +252,7 @@ export async function generateTripXlsx(detail: TripDetailDTO): Promise<Buffer> {
   const grandTotal = detail.totalSpentBase > 0 ? detail.totalSpentBase : 1;
   for (const c of byCategory) {
     wsCat.addRow({
-      name: c.name,
+      name: sanitizeSpreadsheetText(c.name),
       count: c.count,
       total: c.totalBase,
       pct: `${((c.totalBase / grandTotal) * 100).toFixed(1)}%`

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { MAX_TRIP_MEMBERS } from './constants';
 import { prisma } from './db';
 import { resolveEffectivePaymentDetails, canViewInvitedEmail } from './permissions';
 import {
@@ -862,7 +863,7 @@ export async function getJoinLinkPreview(token: string): Promise<MinimalInvitePr
   } else if (link.trip.status === 'CLOSED') {
     valid = false;
     reason = 'trip_closed';
-  } else if (totalMemberCount >= 20) {
+  } else if (totalMemberCount >= MAX_TRIP_MEMBERS) {
     valid = false;
     reason = 'full';
   }

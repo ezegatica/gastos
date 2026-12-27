@@ -110,12 +110,15 @@ export async function fetchDolarApiRates(
 export async function fetchInternationalRates(
   baseCurrency: string
 ): Promise<Record<string, number>> {
-  const baseUpper = baseCurrency.toUpperCase();
+  const baseUpper = baseCurrency.toUpperCase().trim();
+  if (!/^[A-Z]{3,6}$/.test(baseUpper)) {
+    throw new Error('Moneda base inválida');
+  }
   const baseLower = baseUpper.toLowerCase();
 
   try {
     const res = await fetch(
-      `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${baseLower}.json`,
+      `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${encodeURIComponent(baseLower)}.json`,
       {
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         cache: 'no-store'

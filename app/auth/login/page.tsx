@@ -6,10 +6,25 @@ export const dynamic = 'force-dynamic';
 
 function sanitizeNext(raw?: string | string[]): string {
   const val = Array.isArray(raw) ? raw[0] : raw;
-  if (!val || !val.startsWith('/') || val.startsWith('//')) {
+  if (!val || typeof val !== 'string') return '/app';
+  const trimmed = val.trim();
+  if (
+    !trimmed.startsWith('/') ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('/\\') ||
+    /[\x00-\x1f\x7f]/.test(trimmed)
+  ) {
     return '/app';
   }
-  return val;
+  try {
+    const parsed = new URL(trimmed, 'https://placeholder.invalid');
+    if (parsed.origin !== 'https://placeholder.invalid') {
+      return '/app';
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return '/app';
+  }
 }
 
 export default async function LoginPage({

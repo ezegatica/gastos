@@ -20,7 +20,7 @@ export async function acceptInvitationAction(
 ): Promise<ActionResult<{ tripId: string }>> {
   try {
     const user = await requireAuthUser();
-    if (!token || token.length < 8) {
+    if (!token || token.length < 8 || token.length > 256) {
       return { ok: false, error: 'Invitación inválida' };
     }
 
@@ -179,7 +179,7 @@ export async function declineInvitationAction(
 ): Promise<ActionResult> {
   try {
     const user = await requireAuthUser();
-    if (!token || token.length < 8) {
+    if (!token || token.length < 8 || token.length > 256) {
       return { ok: false, error: 'Invitación inválida' };
     }
 
